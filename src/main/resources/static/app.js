@@ -1,0 +1,193 @@
+const state = { products: [], suppliers: [], filter: "", movementKind: "entries", loading: false };
+const byId = (id) => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  if (response.status === 204) return null;
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = payload.message || payload.details && Object.values(payload.details).join(" ");
+    throw new Error(detail || `A API respondeu com erro ${response.status}.`);
+  }
+  return payload;
+}
+
+const currency = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+const dateTime = (value) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+
+function setConnection(online) {
+  const light = document.querySelector(".status-light");
+  light.classList.toggle("offline", !online);
+  light.classList.toggle("loading", false);
+  byId("connection-label").textContent = online ? "API conectada" : "API indisponível";
+}
+
+function showError(message) {
+  byId("error-message").textContent = message;
+  byId("error-banner").hidden = false;
+}
+
+function hideError() { byId("error-banner").hidden = true; }
+
+async function loadData() {
+  if (state.loading) return;
+  state.loading = true;
+  hideError();
+  byId("refresh-button").disabled = true;
+  byId("table-count").innerHTML = '<span class="spinner"></span> Atualizando dados';
+  try {
+    const [page, suppliers] = await Promise.all([
+      api("/api/v1/products?size=500&sort=name,asc"),
+      api("/api/v1/suppliers?sort=name,asc")
+    ]);
+    state.suppliers = suppliers;
+    state.products = await Promise.all(page.content.map(async (product) => {
+      const balance = await api(`/api/v1/inventory/products/${product.id}`);
+      return { ...product, quantity: balance.quantity };
+    }));
+    setConnection(true);
+    renderDashboard(page.totalElements);
+    populateMovementForm();
+  } catch (error) {
+    setConnection(false);
+    showError(`${error.message} Confira se a API e o PostgreSQL estão em execução.`);
+    byId("products-body").innerHTML = '<tr><td colspan="6" class="empty-state">Não foi possível carregar os dados.</td></tr>';
+    byId("table-count").textContent = "Falha ao conectar";
+  } finally {
+    state.loading = false;
+    byId("refresh-button").disabled = false;
+  }
+}
+
+function renderDashboard(totalElements = state.products.length) {
+  const active = state.products.filter((product) => product.active);
+  byId("stat-products").textContent = totalElements.toLocaleString("pt-BR");
+  byId("stat-active").textContent = `${active.length.toLocaleString("pt-BR")} ativos nesta página`;
+  byId("stat-units").textContent = active.reduce((sum, product) => sum + product.quantity, 0).toLocaleString("pt-BR");
+  byId("stat-empty").textContent = active.filter((product) => product.quantity === 0).length.toLocaleString("pt-BR");
+  byId("stat-suppliers").textContent = state.suppliers.filter((supplier) => supplier.active).length.toLocaleString("pt-BR");
+
+  const query = state.filter.trim().toLocaleLowerCase("pt-BR");
+  const visible = state.products.filter((product) => !query || `${product.name} ${product.sku} ${product.categoryName}`.toLocaleLowerCase("pt-BR").includes(query));
+  byId("products-body").innerHTML = visible.length ? visible.map((product) => `
+    <tr data-history-id="${product.id}" tabindex="0" aria-label="Ver histórico de ${escapeHtml(product.name)}">
+      <td><div class="product-cell"><span class="product-avatar">${escapeHtml(product.name.slice(0, 1).toUpperCase())}</span><div><div class="product-name">${escapeHtml(product.name)}</div><div class="product-sku">${escapeHtml(product.sku)}</div></div></div></td>
+      <td><span class="category-pill">${escapeHtml(product.categoryName)}</span></td>
+      <td class="price">${currency(product.unitPrice)}</td>
+      <td><span class="stock-count ${product.quantity === 0 ? "zero" : ""}">${product.quantity.toLocaleString("pt-BR")} un.</span></td>
+      <td><span class="status-pill ${product.active ? "active" : "inactive"}">${product.active ? "Ativo" : "Inativo"}</span></td>
+      <td><button class="row-action" data-stock-id="${product.id}" aria-label="Registrar movimentação para ${escapeHtml(product.name)}" title="Registrar movimentação">↕</button></td>
+    </tr>`).join("") : '<tr><td colspan="6" class="empty-state">Nenhum produto corresponde à busca.</td></tr>';
+  const shown = visible.length.toLocaleString("pt-BR");
+  const total = Number(totalElements).toLocaleString("pt-BR");
+  byId("table-count").textContent = query ? `${shown} resultado(s)` : `${shown} produto(s) exibido(s) de ${total}`;
+}
+
+function populateMovementForm() {
+  const products = state.products.filter((product) => product.active);
+  byId("movement-product").innerHTML = '<option value="">Selecione um produto</option>' + products.map((product) => `<option value="${product.id}">${escapeHtml(product.name)} · ${escapeHtml(product.sku)} · ${product.quantity} un.</option>`).join("");
+  const activeSuppliers = state.suppliers.filter((supplier) => supplier.active);
+  byId("movement-supplier").innerHTML = '<option value="">Sem fornecedor associado</option>' + activeSuppliers.map((supplier) => `<option value="${supplier.id}">${escapeHtml(supplier.name)}</option>`).join("");
+}
+
+function openMovement(productId = "") {
+  byId("form-error").hidden = true;
+  byId("movement-form").reset();
+  byId("movement-product").value = productId;
+  byId("movement-modal").hidden = false;
+  byId("movement-quantity").focus();
+}
+
+function closeMovement() { byId("movement-modal").hidden = true; }
+
+function setMovementKind(kind) {
+  state.movementKind = kind;
+  document.querySelectorAll(".movement-tab").forEach((tab) => {
+    const selected = tab.dataset.kind === kind;
+    tab.classList.toggle("selected", selected);
+    tab.setAttribute("aria-selected", String(selected));
+  });
+  byId("supplier-field").hidden = kind !== "entries";
+  byId("submit-movement").textContent = kind === "entries" ? "Confirmar entrada" : "Confirmar saída";
+}
+
+async function showHistory(productId) {
+  const product = state.products.find((item) => item.id === productId);
+  if (!product) return;
+  byId("history-title").textContent = product.name;
+  byId("history-subtitle").textContent = `${product.sku} · saldo atual: ${product.quantity} un.`;
+  byId("history-content").innerHTML = '<p class="history-empty"><span class="spinner"></span> Carregando histórico…</p>';
+  byId("history-panel").classList.add("open");
+  byId("history-panel").setAttribute("aria-hidden", "false");
+  try {
+    const movements = await api(`/api/v1/inventory/products/${productId}/movements`);
+    byId("history-content").innerHTML = movements.length ? movements.map((movement) => {
+      const entry = movement.type === "MANUAL_ENTRY";
+      const supplier = movement.supplierId ? state.suppliers.find((item) => item.id === movement.supplierId) : null;
+      return `<article class="history-item ${entry ? "entry" : "exit"}"><span class="history-qty">${entry ? "+" : "−"}${movement.quantity} un.</span><div class="history-type">${entry ? "Entrada manual" : "Saída manual"}</div><div class="history-meta">${dateTime(movement.occurredAt)}${supplier ? ` · ${escapeHtml(supplier.name)}` : ""}</div></article>`;
+    }).join("") : '<p class="history-empty">Nenhuma movimentação registrada para este produto.</p>';
+  } catch (error) {
+    byId("history-content").innerHTML = `<p class="history-empty">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function closeHistory() {
+  byId("history-panel").classList.remove("open");
+  byId("history-panel").setAttribute("aria-hidden", "true");
+}
+
+function toast(message) {
+  const element = byId("toast");
+  element.textContent = message;
+  element.classList.add("show");
+  window.setTimeout(() => element.classList.remove("show"), 2800);
+}
+
+byId("today-label").textContent = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).toUpperCase();
+byId("open-movement").addEventListener("click", () => openMovement());
+byId("refresh-button").addEventListener("click", loadData);
+byId("dismiss-error").addEventListener("click", hideError);
+byId("close-modal").addEventListener("click", closeMovement);
+byId("cancel-modal").addEventListener("click", closeMovement);
+byId("close-history").addEventListener("click", closeHistory);
+byId("search-input").addEventListener("input", (event) => { state.filter = event.target.value; renderDashboard(); });
+document.querySelectorAll(".movement-tab").forEach((tab) => tab.addEventListener("click", () => setMovementKind(tab.dataset.kind)));
+document.querySelectorAll("[data-open-movement]").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); openMovement(); }));
+byId("movement-modal").addEventListener("click", (event) => { if (event.target === byId("movement-modal")) closeMovement(); });
+byId("products-body").addEventListener("click", (event) => {
+  const movementButton = event.target.closest("[data-stock-id]");
+  if (movementButton) { event.stopPropagation(); openMovement(movementButton.dataset.stockId); return; }
+  const row = event.target.closest("[data-history-id]");
+  if (row) showHistory(row.dataset.historyId);
+});
+byId("products-body").addEventListener("keydown", (event) => {
+  if ((event.key === "Enter" || event.key === " ") && event.target.matches("tr[data-history-id]")) {
+    event.preventDefault(); showHistory(event.target.dataset.historyId);
+  }
+});
+byId("movement-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const productId = byId("movement-product").value;
+  const quantity = Number(byId("movement-quantity").value);
+  const button = byId("submit-movement");
+  button.disabled = true;
+  byId("form-error").hidden = true;
+  try {
+    const body = { quantity };
+    if (state.movementKind === "entries" && byId("movement-supplier").value) body.supplierId = byId("movement-supplier").value;
+    await api(`/api/v1/inventory/products/${productId}/${state.movementKind}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    closeMovement();
+    toast(state.movementKind === "entries" ? "Entrada registrada com sucesso." : "Saída registrada com sucesso.");
+    await loadData();
+  } catch (error) {
+    byId("form-error").textContent = error.message;
+    byId("form-error").hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadData();

@@ -89,6 +89,10 @@ Exemplo de saída manual:
 
     {"quantity":2}
 
+## Interface visual
+
+Com a API em execução, abra `http://localhost:8080/` no navegador. O painel mostra o resumo de produtos e estoque, permite buscar no catálogo, registrar entradas e saídas manuais e consultar o histórico de cada produto. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+
 ## Objetivos
 
 - Construir uma API organizada em módulos de domínio, com responsabilidades claras.
@@ -145,6 +149,7 @@ A aplicação será um monólito modular, organizado por funcionalidade. A estru
       security/     # autenticação e autorização, etapa futura
     src/main/resources/
       db/migration/ # migrações Flyway
+      static/       # painel web servido pelo Spring Boot
     src/test/java/  # testes unitários e de integração
     docs/           # decisões técnicas e documentação complementar
 
@@ -201,4 +206,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Catálogos e cadastros básicos concluídos.** O controle inicial de estoque já tem endpoints de entrada/saída, saldo não negativo e histórico, com migração do banco. Ainda falta ampliar a cobertura automatizada dessas regras antes de considerar a etapa concluída. Depois, o próximo incremento funcional será criar pedidos e integrar confirmação/cancelamento às movimentações de estoque.
+**Catálogos, cadastros básicos e painel visual disponíveis.** O navegador apresenta o catálogo e os saldos, com registro de movimentos e consulta ao histórico. O controle inicial de estoque já tem endpoints de entrada/saída, saldo não negativo e histórico, com migração do banco. Ainda falta ampliar a cobertura automatizada dessas regras antes de considerar a etapa concluída. O próximo incremento funcional será criar pedidos e integrar confirmação/cancelamento às movimentações de estoque.
