@@ -32,6 +32,9 @@ public class StockMovement {
     @Column(name = "supplier_id", updatable = false)
     private UUID supplierId;
 
+    @Column(name = "order_id", updatable = false)
+    private UUID orderId;
+
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private Instant occurredAt;
 
@@ -39,10 +42,16 @@ public class StockMovement {
     }
 
     public StockMovement(UUID productId, MovementType type, int quantity, UUID supplierId) {
+        this(productId, type, quantity, supplierId, null);
+    }
+
+    public StockMovement(
+            UUID productId, MovementType type, int quantity, UUID supplierId, UUID orderId) {
         this.productId = productId;
         this.type = type;
         this.quantity = quantity;
         this.supplierId = supplierId;
+        this.orderId = orderId;
         this.occurredAt = Instant.now();
     }
 
@@ -51,5 +60,6 @@ public class StockMovement {
     public MovementType getType() { return type; }
     public int getQuantity() { return quantity; }
     public UUID getSupplierId() { return supplierId; }
+    public UUID getOrderId() { return orderId; }
     public Instant getOccurredAt() { return occurredAt; }
 }

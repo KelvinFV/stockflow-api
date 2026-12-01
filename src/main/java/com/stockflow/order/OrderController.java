@@ -1,0 +1,56 @@
+package com.stockflow.order;
+
+import com.stockflow.shared.api.PageResponse;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.UUID;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/orders")
+public class OrderController {
+
+    private final CustomerOrderService orderService;
+
+    public OrderController(CustomerOrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    @PostMapping
+    public ResponseEntity<OrderResponse> create(@Valid @RequestBody CreateOrderRequest request) {
+        OrderResponse response = orderService.create(request);
+        return ResponseEntity.created(URI.create("/api/v1/orders/" + response.id()))
+                .body(response);
+    }
+
+    @GetMapping
+    public PageResponse<OrderResponse> findAll(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return orderService.findAll(pageable);
+    }
+
+    @GetMapping("/{id}")
+    public OrderResponse findById(@PathVariable UUID id) {
+        return orderService.findById(id);
+    }
+
+    @PostMapping("/{id}/confirm")
+    public OrderResponse confirm(@PathVariable UUID id) {
+        return orderService.confirm(id);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(@PathVariable UUID id) {
+        return orderService.cancel(id);
+    }
+}

@@ -43,7 +43,7 @@ O saldo atual e seu histórico serão persistidos separadamente do produto.
 **Movimentação**
 
 - Identificador UUID, produto, tipo, quantidade positiva e data/hora.
-- Tipos iniciais: entrada manual, saída manual, venda e devolução por cancelamento.
+- Tipos iniciais: entrada manual, saída manual, venda por pedido e devolução por cancelamento.
 - Registros são imutáveis; correções são feitas por uma nova movimentação.
 - Cada alteração de saldo e sua movimentação correspondente acontecem na mesma transação.
 
@@ -61,6 +61,10 @@ A primeira entrada de estoque também será uma movimentação. Assim, o histór
 - Cancelar um pedido confirmado devolve as quantidades ao saldo e registra movimentações de devolução.
 - Cancelar um pedido pendente não altera o estoque.
 - Uma operação repetida ou uma transição de estado inválida não pode duplicar baixas ou devoluções.
+
+Os produtos de um pedido são bloqueados em ordem consistente durante confirmação ou devolução. O próprio pedido também é bloqueado durante a transição, impedindo confirmações ou cancelamentos concorrentes duplicados. A confirmação exige que todos os itens tenham saldo; nenhum item é baixado parcialmente.
+
+As movimentações de venda e devolução guardam o identificador do pedido que as originou. O preço e a quantidade de cada item ficam registrados no pedido, preservando o histórico mesmo que o cadastro do produto seja atualizado depois.
 
 **Item do pedido**
 

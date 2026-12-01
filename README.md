@@ -14,7 +14,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 - PostgreSQL local configurado em Docker Compose; as migrações Flyway são a fonte do schema.
 - Catálogo de categorias e produtos implementado com validação, paginação, filtros e desativação lógica.
 - Respostas de erro padronizadas para validação, conflitos e recursos ausentes.
-- Testes unitários do serviço de produtos e testes de integração das regras de estoque passam. Os testes de integração usam o PostgreSQL local.
+- Testes unitários de produtos e testes de integração das regras de estoque e pedidos passam. Os testes de integração usam o PostgreSQL local.
 
 ## Endpoints implementados
 
@@ -44,6 +44,11 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | GET | /api/v1/inventory/products/{productId}/movements | Lista o histórico de movimentações do produto. |
 | POST | /api/v1/inventory/products/{productId}/entries | Registra uma entrada manual e, opcionalmente, o fornecedor. |
 | POST | /api/v1/inventory/products/{productId}/exits | Registra uma saída manual se houver saldo suficiente. |
+| POST | /api/v1/orders | Cria um pedido pendente com itens e preços atuais. |
+| GET | /api/v1/orders | Lista pedidos com paginação. |
+| GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
+| POST | /api/v1/orders/{id}/confirm | Confirma o pedido e baixa o estoque em uma transação. |
+| POST | /api/v1/orders/{id}/cancel | Cancela o pedido; se já confirmado, devolve o estoque na mesma transação. |
 | GET | /actuator/health | Informa a saúde da aplicação e do banco. |
 
 Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
@@ -88,6 +93,20 @@ Exemplo de saída manual:
     Content-Type: application/json
 
     {"quantity":2}
+
+Exemplo para criar um pedido pendente; o total é calculado pela API usando os preços vigentes:
+
+    POST /api/v1/orders
+    Content-Type: application/json
+
+    {
+      "customerId": "UUID-DO-CLIENTE",
+      "items": [
+        {"productId": "UUID-DO-PRODUTO", "quantity": 2}
+      ]
+    }
+
+Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST /api/v1/orders/UUID-DO-PEDIDO/cancel` para cancelar. Pedidos pendentes não reservam estoque; a confirmação valida e baixa todos os itens de uma só vez.
 
 ## Interface visual
 
@@ -143,9 +162,9 @@ A aplicação será um monólito modular, organizado por funcionalidade. A estru
       catalog/
         category/   # categorias
         product/    # produtos
-      customer/     # clientes e fornecedores, etapa futura
-      inventory/    # movimentações e regras de estoque, etapa futura
-      order/        # pedidos e transições de estado, etapa futura
+      partner/      # clientes e fornecedores
+      inventory/    # saldos e movimentações de estoque
+      order/        # pedidos e transições de estado
       security/     # autenticação e autorização, etapa futura
     src/main/resources/
       db/migration/ # migrações Flyway
@@ -161,7 +180,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [ ] **2. Fundação da aplicação** — escolher versões compatíveis, criar o projeto Spring Boot, configurar PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI.
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
 - [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
-- [ ] **5. Pedidos e transações** — criar pedidos e itens, calcular totais no servidor e implementar confirmação/cancelamento transacionais. Testar estoque insuficiente e rollback.
+- [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
 - [ ] **6. Consulta e relatórios** — adicionar paginação, filtros, produtos com estoque baixo e resumo de pedidos por período.
 - [ ] **7. Autenticação e autorização** — proteger os endpoints no servidor e aplicar os papéis ADMIN e OPERATOR; manter segredos fora do código e dos logs.
 - [ ] **8. Execução reproduzível e documentação** — preparar Docker Compose, exemplos de chamadas, instruções de configuração e execução, decisões arquiteturais e limitações conhecidas.
@@ -206,4 +225,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Catálogos, cadastros básicos, painel visual e controle de estoque concluídos.** O estoque registra entradas/saídas com saldo não negativo e histórico; testes de integração cobrem limites, rollback e saídas concorrentes. O próximo incremento funcional será criar pedidos e integrar confirmação/cancelamento às movimentações de estoque.
+**Catálogos, cadastros básicos, painel visual, estoque e pedidos implementados.** A suíte completa passou com 20 testes, incluindo integração PostgreSQL para confirmação, cancelamento, rollback e concorrência. O próximo incremento planejado é consulta e relatórios.

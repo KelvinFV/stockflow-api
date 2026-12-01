@@ -123,9 +123,11 @@ async function showHistory(productId) {
   try {
     const movements = await api(`/api/v1/inventory/products/${productId}/movements`);
     byId("history-content").innerHTML = movements.length ? movements.map((movement) => {
-      const entry = movement.type === "MANUAL_ENTRY";
+      const entry = movement.type === "MANUAL_ENTRY" || movement.type === "CANCELLATION_RETURN";
       const supplier = movement.supplierId ? state.suppliers.find((item) => item.id === movement.supplierId) : null;
-      return `<article class="history-item ${entry ? "entry" : "exit"}"><span class="history-qty">${entry ? "+" : "−"}${movement.quantity} un.</span><div class="history-type">${entry ? "Entrada manual" : "Saída manual"}</div><div class="history-meta">${dateTime(movement.occurredAt)}${supplier ? ` · ${escapeHtml(supplier.name)}` : ""}</div></article>`;
+      const labels = { MANUAL_ENTRY: "Entrada manual", MANUAL_EXIT: "Saída manual", SALE: "Venda por pedido", CANCELLATION_RETURN: "Devolução de pedido" };
+      const order = movement.orderId ? ` · Pedido ${movement.orderId.slice(0, 8)}` : "";
+      return `<article class="history-item ${entry ? "entry" : "exit"}"><span class="history-qty">${entry ? "+" : "−"}${movement.quantity} un.</span><div class="history-type">${labels[movement.type] || "Movimentação"}</div><div class="history-meta">${dateTime(movement.occurredAt)}${supplier ? ` · ${escapeHtml(supplier.name)}` : ""}${order}</div></article>`;
     }).join("") : '<p class="history-empty">Nenhuma movimentação registrada para este produto.</p>';
   } catch (error) {
     byId("history-content").innerHTML = `<p class="history-empty">${escapeHtml(error.message)}</p>`;
