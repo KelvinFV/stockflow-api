@@ -1,6 +1,6 @@
 # Modelo de dados inicial — StockFlow
 
-**Status:** proposta para revisão  
+**Status:** decisões de domínio aprovadas pelo usuário; implementação incremental
 **Escopo:** primeira versão da API de catálogo, estoque e pedidos
 
 ## Decisões de domínio
@@ -70,7 +70,7 @@ A primeira entrada de estoque também será uma movimentação. Assim, o histór
 
 ### Cliente e fornecedor
 
-Cliente e fornecedor terão identificadores UUID, nome e contatos validados. O cadastro será implementado antes dos pedidos; a entrada manual de estoque poderá registrar um fornecedor quando essa associação estiver disponível.
+Cliente e fornecedor terão identificadores UUID, nome obrigatório, e-mail e telefone opcionais (validados quando informados), estado ativo/inativo e datas de criação e atualização. Compartilham a tabela `partners`, diferenciados pelo tipo `CUSTOMER` ou `SUPPLIER`, e são expostos em rotas próprias. O cadastro será implementado antes dos pedidos; a entrada manual de estoque poderá registrar um fornecedor quando essa associação estiver disponível.
 
 ## Relacionamentos
 

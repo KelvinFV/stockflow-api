@@ -30,6 +30,16 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | GET | /api/v1/products/{id} | Consulta um produto. |
 | PUT | /api/v1/products/{id} | Atualiza SKU, nome, descrição, preço e categoria. |
 | PATCH | /api/v1/products/{id}/deactivate | Desativa um produto sem removê-lo. |
+| POST | /api/v1/customers | Cadastra um cliente. |
+| GET | /api/v1/customers | Lista clientes. |
+| GET | /api/v1/customers/{id} | Consulta um cliente. |
+| PUT | /api/v1/customers/{id} | Atualiza os dados de um cliente. |
+| PATCH | /api/v1/customers/{id}/deactivate | Desativa um cliente sem removê-lo. |
+| POST | /api/v1/suppliers | Cadastra um fornecedor. |
+| GET | /api/v1/suppliers | Lista fornecedores. |
+| GET | /api/v1/suppliers/{id} | Consulta um fornecedor. |
+| PUT | /api/v1/suppliers/{id} | Atualiza os dados de um fornecedor. |
+| PATCH | /api/v1/suppliers/{id}/deactivate | Desativa um fornecedor sem removê-lo. |
 | GET | /actuator/health | Informa a saúde da aplicação e do banco. |
 
 Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
@@ -53,6 +63,13 @@ Exemplo para criar um produto:
       "unitPrice": 29.90,
       "categoryId": "UUID-DA-CATEGORIA"
     }
+
+Exemplo para criar cliente ou fornecedor (e-mail e telefone são opcionais):
+
+    POST /api/v1/customers
+    Content-Type: application/json
+
+    {"name":"Loja Central","email":"contato@example.com","phone":"+55 11 3333-4444"}
 
 ## Objetivos
 
@@ -119,7 +136,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 
 - [x] **1. Planejamento e modelagem** — requisitos, casos de uso e modelo inicial registrados em docs/modelo-dados-v1.md.
 - [ ] **2. Fundação da aplicação** — escolher versões compatíveis, criar o projeto Spring Boot, configurar PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI.
-- [ ] **3. Cadastros básicos** — categorias e produtos concluídos; implementar clientes e fornecedores com validação, persistência e testes.
+- [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
 - [ ] **4. Controle de estoque** — implementar entradas e saídas, histórico de movimentações e testes para limites e dados inválidos.
 - [ ] **5. Pedidos e transações** — criar pedidos e itens, calcular totais no servidor e implementar confirmação/cancelamento transacionais. Testar estoque insuficiente e rollback.
 - [ ] **6. Consulta e relatórios** — adicionar paginação, filtros, produtos com estoque baixo e resumo de pedidos por período.
@@ -166,4 +183,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Primeiro fluxo funcional concluído.** Categorias e produtos têm persistência PostgreSQL, migração versionada, validação, filtros e paginação. O próximo incremento será o cadastro de clientes e fornecedores; depois, iniciaremos o saldo e o histórico de estoque.
+**Catálogos e cadastros básicos concluídos.** Categorias, produtos, clientes e fornecedores têm persistência PostgreSQL e validação. Produtos possuem filtros e paginação; clientes e fornecedores possuem cadastro, consulta, atualização e desativação lógica. O próximo incremento será o saldo e o histórico de estoque.
