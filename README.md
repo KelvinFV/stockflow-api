@@ -8,6 +8,52 @@ O StockFlow será uma API REST desenvolvida em Java para centralizar o cadastro 
 
 O projeto está sendo construído em incrementos. Funcionalidades previstas serão marcadas como concluídas somente depois de implementadas e verificadas.
 
+## Estado atual
+
+- Base Spring Boot inicializada com Java 25, Maven Wrapper e health check do Actuator.
+- PostgreSQL local configurado em Docker Compose; as migrações Flyway são a fonte do schema.
+- Catálogo de categorias e produtos implementado com validação, paginação, filtros e desativação lógica.
+- Respostas de erro padronizadas para validação, conflitos e recursos ausentes.
+- Testes unitários do serviço de produtos passam. O fluxo completo com PostgreSQL depende do Docker local.
+
+## Endpoints implementados
+
+| Método | Rota | Resultado |
+| --- | --- | --- |
+| POST | /api/v1/categories | Cria uma categoria. |
+| GET | /api/v1/categories | Lista categorias. |
+| GET | /api/v1/categories/{id} | Consulta uma categoria. |
+| PUT | /api/v1/categories/{id} | Renomeia uma categoria. |
+| PATCH | /api/v1/categories/{id}/deactivate | Desativa uma categoria sem removê-la. |
+| POST | /api/v1/products | Cria um produto associado a uma categoria ativa. |
+| GET | /api/v1/products | Pesquisa produtos com paginação e filtros opcionais. |
+| GET | /api/v1/products/{id} | Consulta um produto. |
+| PUT | /api/v1/products/{id} | Atualiza SKU, nome, descrição, preço e categoria. |
+| PATCH | /api/v1/products/{id}/deactivate | Desativa um produto sem removê-lo. |
+| GET | /actuator/health | Informa a saúde da aplicação e do banco. |
+
+Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
+
+Exemplo para criar uma categoria:
+
+    POST /api/v1/categories
+    Content-Type: application/json
+
+    {"name":"Ferramentas"}
+
+Exemplo para criar um produto:
+
+    POST /api/v1/products
+    Content-Type: application/json
+
+    {
+      "sku": "CHAVE-01",
+      "name": "Chave inglesa",
+      "description": "Aço",
+      "unitPrice": 29.90,
+      "categoryId": "UUID-DA-CATEGORIA"
+    }
+
 ## Objetivos
 
 - Construir uma API organizada em módulos de domínio, com responsabilidades claras.
@@ -53,13 +99,15 @@ A autenticação com Spring Security faz parte do plano, mas será implementada 
 
 A aplicação será um monólito modular, organizado por funcionalidade. A estrutura final poderá ser ajustada durante a modelagem, mantendo as dependências e responsabilidades explícitas.
 
-    src/main/java/.../
-      shared/       # erros e componentes comuns
-      product/      # produtos e categorias
-      customer/     # clientes e fornecedores
-      inventory/    # movimentações e regras de estoque
-      order/        # pedidos e transições de estado
-      security/     # autenticação e autorização, em etapa posterior
+    src/main/java/com/stockflow/
+      shared/       # erros e respostas comuns
+      catalog/
+        category/   # categorias
+        product/    # produtos
+      customer/     # clientes e fornecedores, etapa futura
+      inventory/    # movimentações e regras de estoque, etapa futura
+      order/        # pedidos e transições de estado, etapa futura
+      security/     # autenticação e autorização, etapa futura
     src/main/resources/
       db/migration/ # migrações Flyway
     src/test/java/  # testes unitários e de integração
@@ -69,9 +117,9 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 
 ## Etapas de implementação
 
-- [ ] **1. Planejamento e modelagem** — revisar os requisitos, definir os casos de uso, desenhar entidades e relacionamentos, identificar invariantes e registrar decisões iniciais.
+- [x] **1. Planejamento e modelagem** — requisitos, casos de uso e modelo inicial registrados em docs/modelo-dados-v1.md.
 - [ ] **2. Fundação da aplicação** — escolher versões compatíveis, criar o projeto Spring Boot, configurar PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI.
-- [ ] **3. Cadastros básicos** — implementar produtos, categorias, clientes e fornecedores com DTOs, validação, persistência e testes.
+- [ ] **3. Cadastros básicos** — categorias e produtos concluídos; implementar clientes e fornecedores com validação, persistência e testes.
 - [ ] **4. Controle de estoque** — implementar entradas e saídas, histórico de movimentações e testes para limites e dados inválidos.
 - [ ] **5. Pedidos e transações** — criar pedidos e itens, calcular totais no servidor e implementar confirmação/cancelamento transacionais. Testar estoque insuficiente e rollback.
 - [ ] **6. Consulta e relatórios** — adicionar paginação, filtros, produtos com estoque baixo e resumo de pedidos por período.
@@ -96,6 +144,7 @@ Requisitos
 
 - JDK 25 ou mais recente compatível com Java 25.
 - Docker com Compose.
+- Postman é opcional; os exemplos também podem ser enviados com qualquer cliente HTTP.
 
 Suba o PostgreSQL local:
 
@@ -109,7 +158,7 @@ Verifique a saúde da aplicação:
 
     Invoke-RestMethod http://localhost:8080/actuator/health
 
-As credenciais do Compose e de application.yml são apenas para desenvolvimento local; não as reutilize em ambientes compartilhados ou de produção.
+As credenciais do Compose e de application.properties são apenas para desenvolvimento local; não as reutilize em ambientes compartilhados ou de produção.
 
 ## Documentação do projeto
 
@@ -117,4 +166,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Fundação criada.** A aplicação Spring Boot 4.2.0 usa Java 25 e já inclui a configuração para PostgreSQL, Flyway, validação e health check. O modelo inicial do domínio está em docs/modelo-dados-v1.md. O próximo fluxo de negócio será o catálogo de produtos e categorias.
+**Primeiro fluxo funcional concluído.** Categorias e produtos têm persistência PostgreSQL, migração versionada, validação, filtros e paginação. O próximo incremento será o cadastro de clientes e fornecedores; depois, iniciaremos o saldo e o histórico de estoque.
