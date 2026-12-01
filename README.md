@@ -14,7 +14,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 - PostgreSQL local configurado em Docker Compose; as migrações Flyway são a fonte do schema.
 - Catálogo de categorias e produtos implementado com validação, paginação, filtros e desativação lógica.
 - Respostas de erro padronizadas para validação, conflitos e recursos ausentes.
-- Testes unitários do serviço de produtos passam. O fluxo completo com PostgreSQL depende do Docker local.
+- Testes unitários do serviço de produtos e testes de integração das regras de estoque passam. Os testes de integração usam o PostgreSQL local.
 
 ## Endpoints implementados
 
@@ -160,7 +160,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **1. Planejamento e modelagem** — requisitos, casos de uso e modelo inicial registrados em docs/modelo-dados-v1.md.
 - [ ] **2. Fundação da aplicação** — escolher versões compatíveis, criar o projeto Spring Boot, configurar PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI.
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
-- [ ] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico e associação opcional ao fornecedor; cobertura automatizada de limites e concorrência ainda pendente.
+- [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
 - [ ] **5. Pedidos e transações** — criar pedidos e itens, calcular totais no servidor e implementar confirmação/cancelamento transacionais. Testar estoque insuficiente e rollback.
 - [ ] **6. Consulta e relatórios** — adicionar paginação, filtros, produtos com estoque baixo e resumo de pedidos por período.
 - [ ] **7. Autenticação e autorização** — proteger os endpoints no servidor e aplicar os papéis ADMIN e OPERATOR; manter segredos fora do código e dos logs.
@@ -206,4 +206,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Catálogos, cadastros básicos e painel visual disponíveis.** O navegador apresenta o catálogo e os saldos, com registro de movimentos e consulta ao histórico. O controle inicial de estoque já tem endpoints de entrada/saída, saldo não negativo e histórico, com migração do banco. Ainda falta ampliar a cobertura automatizada dessas regras antes de considerar a etapa concluída. O próximo incremento funcional será criar pedidos e integrar confirmação/cancelamento às movimentações de estoque.
+**Catálogos, cadastros básicos, painel visual e controle de estoque concluídos.** O estoque registra entradas/saídas com saldo não negativo e histórico; testes de integração cobrem limites, rollback e saídas concorrentes. O próximo incremento funcional será criar pedidos e integrar confirmação/cancelamento às movimentações de estoque.
