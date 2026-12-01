@@ -1,0 +1,105 @@
+# Modelo de dados inicial — StockFlow
+
+**Status:** proposta para revisão  
+**Escopo:** primeira versão da API de catálogo, estoque e pedidos
+
+## Decisões de domínio
+
+### Categoria
+
+Representa um agrupamento de produtos.
+
+- Identificador UUID.
+- Nome obrigatório e único, sem diferenciar maiúsculas de minúsculas.
+- Estado ativo/inativo.
+- Uma categoria pode ter vários produtos.
+- Categorias e produtos não são apagados fisicamente quando já possuem histórico relacionado.
+
+### Produto
+
+Representa um item que pode ser vendido.
+
+- Identificador UUID.
+- SKU obrigatório, normalizado para maiúsculas e único.
+- Nome obrigatório, descrição opcional.
+- Categoria obrigatória.
+- Preço unitário positivo, com duas casas decimais.
+- Estado ativo/inativo.
+- Datas de criação e atualização.
+- Não armazena quantidade em estoque: essa informação pertence ao módulo de inventário.
+
+Desativar um produto impede que ele seja incluído em novos pedidos, mas preserva sua associação a pedidos e movimentações antigas.
+
+### Saldo e movimentação de estoque
+
+O saldo atual e seu histórico serão persistidos separadamente do produto.
+
+**Saldo de estoque**
+
+- Um saldo por produto.
+- Quantidade inteira igual ou maior que zero.
+- A linha do saldo será bloqueada durante uma operação que altere quantidade, para evitar confirmação concorrente que ultrapasse o estoque disponível.
+
+**Movimentação**
+
+- Identificador UUID, produto, tipo, quantidade positiva e data/hora.
+- Tipos iniciais: entrada manual, saída manual, venda e devolução por cancelamento.
+- Registros são imutáveis; correções são feitas por uma nova movimentação.
+- Cada alteração de saldo e sua movimentação correspondente acontecem na mesma transação.
+
+A primeira entrada de estoque também será uma movimentação. Assim, o histórico explica como o saldo atual foi formado.
+
+### Pedido e item do pedido
+
+**Pedido**
+
+- Identificador UUID, cliente, estado, datas de criação e atualização.
+- Estados iniciais: pendente, confirmado e cancelado.
+- Criar o pedido não reserva estoque; a disponibilidade é conferida na confirmação.
+- O total é calculado no servidor a partir dos itens, nunca aceito do cliente.
+- Confirmar um pedido baixa todo o estoque em uma única transação.
+- Cancelar um pedido confirmado devolve as quantidades ao saldo e registra movimentações de devolução.
+- Cancelar um pedido pendente não altera o estoque.
+- Uma operação repetida ou uma transição de estado inválida não pode duplicar baixas ou devoluções.
+
+**Item do pedido**
+
+- Identificador, pedido, produto, quantidade inteira positiva e preço unitário no momento da criação.
+- O preço é uma cópia do preço vigente quando o item é adicionado; mudanças futuras no cadastro não alteram pedidos existentes.
+- O total do item é quantidade multiplicada pelo preço registrado no item.
+
+### Cliente e fornecedor
+
+Cliente e fornecedor terão identificadores UUID, nome e contatos validados. O cadastro será implementado antes dos pedidos; a entrada manual de estoque poderá registrar um fornecedor quando essa associação estiver disponível.
+
+## Relacionamentos
+
+- Categoria 1:N Produto.
+- Produto 1:1 Saldo de estoque.
+- Produto 1:N Movimentação de estoque.
+- Cliente 1:N Pedido.
+- Pedido 1:N Item do pedido.
+- Produto 1:N Item do pedido.
+
+Produtos referenciados por movimentações ou pedidos serão desativados em vez de removidos.
+
+## Casos de uso da primeira entrega funcional
+
+1. Criar e consultar categorias.
+2. Criar, consultar, editar e desativar produtos.
+3. Validar SKU único, preço positivo, nome e categoria ativa.
+4. Pesquisar produtos com paginação e filtros básicos.
+
+O primeiro incremento de código será o catálogo de categorias e produtos. Estoque e pedidos serão adicionados em incrementos posteriores, depois de estabilizar o catálogo.
+
+## Riscos e controles
+
+- **Venda acima do saldo por concorrência:** bloquear os saldos dos produtos em ordem consistente durante a confirmação.
+- **Pedido com preço alterado após a venda:** gravar o preço unitário no item do pedido.
+- **Histórico inconsistente:** persistir saldo, pedido e movimentações na mesma transação.
+- **Dados pessoais em logs:** não registrar corpos de requisição nem contatos de clientes em logs.
+- **Identificadores reutilizados por erro:** usar UUID e restrições únicas no banco.
+
+## Ponto que exige confirmação de produto
+
+O modelo assume itens contáveis em unidades inteiras e preços com duas casas decimais. Se o domínio precisar vender produtos fracionados (por peso, volume ou comprimento), a quantidade deverá usar precisão decimal antes da implementação do inventário.

@@ -1,12 +1,12 @@
-﻿# StockFlow — API de gestão de estoque e pedidos
+# StockFlow — API de gestão de estoque e pedidos
 
-> Projeto de portfólio em planejamento. O objetivo é construir, em etapas, uma API backend para pequenos negócios controlarem produtos, estoque e pedidos.
+> Projeto de portfólio em desenvolvimento incremental. O objetivo é construir, em etapas, uma API backend para pequenos negócios controlarem produtos, estoque e pedidos.
 
 ## Sobre o projeto
 
 O StockFlow será uma API REST desenvolvida em Java para centralizar o cadastro de produtos, o registro de movimentações de estoque e o ciclo de vida de pedidos. O projeto servirá para demonstrar conhecimentos de backend, modelagem relacional, regras de negócio, transações, testes e documentação de APIs.
 
-A implementação ainda não começou. As funcionalidades e tecnologias abaixo descrevem o plano do projeto; serão marcadas como concluídas somente depois de implementadas e verificadas.
+O projeto está sendo construído em incrementos. Funcionalidades previstas serão marcadas como concluídas somente depois de implementadas e verificadas.
 
 ## Objetivos
 
@@ -38,10 +38,10 @@ A implementação ainda não começou. As funcionalidades e tecnologias abaixo d
 
 ## Tecnologias propostas
 
-As versões serão escolhidas e registradas ao iniciar a implementação, priorizando versões estáveis e compatíveis.
+A base inicial usa Java 25 (LTS) e Spring Boot 4.2.0. As versões e ajustes posteriores serão registrados no pom.xml e nos documentos de decisão.
 
-- Java em versão LTS
-- Spring Boot, Spring Web, Spring Data JPA e Bean Validation
+- Java 25 (LTS)
+- Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA e Bean Validation
 - PostgreSQL e Flyway
 - OpenAPI/Swagger para documentação dos endpoints
 - JUnit e ferramentas de teste do ecossistema Spring
@@ -92,7 +92,24 @@ O projeto estará pronto para apresentação quando:
 
 ## Execução local
 
-A configuração de execução será documentada junto com a primeira versão executável. Enquanto o projeto estiver em planejamento, ainda não há comandos de inicialização ou endpoints disponíveis.
+Requisitos
+
+- JDK 25 ou mais recente compatível com Java 25.
+- Docker com Compose.
+
+Suba o PostgreSQL local:
+
+    docker compose up -d db
+
+Inicie a API pelo Maven Wrapper:
+
+    .\mvnw.cmd spring-boot:run
+
+Verifique a saúde da aplicação:
+
+    Invoke-RestMethod http://localhost:8080/actuator/health
+
+As credenciais do Compose e de application.yml são apenas para desenvolvimento local; não as reutilize em ambientes compartilhados ou de produção.
 
 ## Documentação do projeto
 
@@ -100,4 +117,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Em planejamento.** O próximo passo é concluir a modelagem do MVP e aprovar a estrutura inicial antes de começar a implementação.
+**Fundação criada.** A aplicação Spring Boot 4.2.0 usa Java 25 e já inclui a configuração para PostgreSQL, Flyway, validação e health check. O modelo inicial do domínio está em docs/modelo-dados-v1.md. O próximo fluxo de negócio será o catálogo de produtos e categorias.
