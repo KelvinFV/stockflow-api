@@ -38,7 +38,7 @@ O saldo atual e seu histórico serão persistidos separadamente do produto.
 
 - Um saldo por produto.
 - Quantidade inteira igual ou maior que zero.
-- A linha do saldo será bloqueada durante uma operação que altere quantidade, para evitar confirmação concorrente que ultrapasse o estoque disponível.
+- A operação bloqueia a linha do produto durante uma alteração de saldo; esse bloqueio serializa a criação do primeiro saldo e as alterações posteriores para o mesmo produto.
 
 **Movimentação**
 
@@ -47,7 +47,7 @@ O saldo atual e seu histórico serão persistidos separadamente do produto.
 - Registros são imutáveis; correções são feitas por uma nova movimentação.
 - Cada alteração de saldo e sua movimentação correspondente acontecem na mesma transação.
 
-A primeira entrada de estoque também será uma movimentação. Assim, o histórico explica como o saldo atual foi formado.
+A primeira entrada de estoque também será uma movimentação. Assim, o histórico explica como o saldo atual foi formado. O saldo começa em zero e só é persistido na primeira entrada ou saída válida. Entradas manuais podem apontar para um fornecedor ativo; saídas manuais não têm fornecedor.
 
 ### Pedido e item do pedido
 

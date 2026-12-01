@@ -40,6 +40,10 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | GET | /api/v1/suppliers/{id} | Consulta um fornecedor. |
 | PUT | /api/v1/suppliers/{id} | Atualiza os dados de um fornecedor. |
 | PATCH | /api/v1/suppliers/{id}/deactivate | Desativa um fornecedor sem removê-lo. |
+| GET | /api/v1/inventory/products/{productId} | Consulta o saldo atual; produto sem movimentação começa com saldo zero. |
+| GET | /api/v1/inventory/products/{productId}/movements | Lista o histórico de movimentações do produto. |
+| POST | /api/v1/inventory/products/{productId}/entries | Registra uma entrada manual e, opcionalmente, o fornecedor. |
+| POST | /api/v1/inventory/products/{productId}/exits | Registra uma saída manual se houver saldo suficiente. |
 | GET | /actuator/health | Informa a saúde da aplicação e do banco. |
 
 Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
@@ -70,6 +74,20 @@ Exemplo para criar cliente ou fornecedor (e-mail e telefone são opcionais):
     Content-Type: application/json
 
     {"name":"Loja Central","email":"contato@example.com","phone":"+55 11 3333-4444"}
+
+Exemplo de entrada de estoque; `supplierId` é opcional:
+
+    POST /api/v1/inventory/products/UUID-DO-PRODUTO/entries
+    Content-Type: application/json
+
+    {"quantity":10,"supplierId":"UUID-DO-FORNECEDOR"}
+
+Exemplo de saída manual:
+
+    POST /api/v1/inventory/products/UUID-DO-PRODUTO/exits
+    Content-Type: application/json
+
+    {"quantity":2}
 
 ## Objetivos
 
@@ -137,7 +155,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **1. Planejamento e modelagem** — requisitos, casos de uso e modelo inicial registrados em docs/modelo-dados-v1.md.
 - [ ] **2. Fundação da aplicação** — escolher versões compatíveis, criar o projeto Spring Boot, configurar PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI.
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
-- [ ] **4. Controle de estoque** — implementar entradas e saídas, histórico de movimentações e testes para limites e dados inválidos.
+- [ ] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico e associação opcional ao fornecedor; cobertura automatizada de limites e concorrência ainda pendente.
 - [ ] **5. Pedidos e transações** — criar pedidos e itens, calcular totais no servidor e implementar confirmação/cancelamento transacionais. Testar estoque insuficiente e rollback.
 - [ ] **6. Consulta e relatórios** — adicionar paginação, filtros, produtos com estoque baixo e resumo de pedidos por período.
 - [ ] **7. Autenticação e autorização** — proteger os endpoints no servidor e aplicar os papéis ADMIN e OPERATOR; manter segredos fora do código e dos logs.
@@ -183,4 +201,4 @@ Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos.
 
 ## Status
 
-**Catálogos e cadastros básicos concluídos.** Categorias, produtos, clientes e fornecedores têm persistência PostgreSQL e validação. Produtos possuem filtros e paginação; clientes e fornecedores possuem cadastro, consulta, atualização e desativação lógica. O próximo incremento será o saldo e o histórico de estoque.
+**Catálogos e cadastros básicos concluídos.** O controle inicial de estoque já tem endpoints de entrada/saída, saldo não negativo e histórico, com migração do banco. Ainda falta ampliar a cobertura automatizada dessas regras antes de considerar a etapa concluída. Depois, o próximo incremento funcional será criar pedidos e integrar confirmação/cancelamento às movimentações de estoque.
