@@ -1,4 +1,4 @@
-const state = { products: [], suppliers: [], filter: "", movementKind: "entries", loading: false };
+const state = { products: [], suppliers: [], customers: [], orders: [], filter: "", movementKind: "entries", loading: false };
 const byId = (id) => document.getElementById(id);
 
 async function api(path, options = {}) {
@@ -37,18 +37,24 @@ async function loadData() {
   byId("refresh-button").disabled = true;
   byId("table-count").innerHTML = '<span class="spinner"></span> Atualizando dados';
   try {
-    const [page, suppliers] = await Promise.all([
+    const [page, suppliers, customers, orderPage] = await Promise.all([
       api("/api/v1/products?size=500&sort=name,asc"),
-      api("/api/v1/suppliers?sort=name,asc")
+      api("/api/v1/suppliers?sort=name,asc"),
+      api("/api/v1/customers?sort=name,asc"),
+      api("/api/v1/orders?size=100&sort=createdAt,desc")
     ]);
     state.suppliers = suppliers;
+    state.customers = customers;
+    state.orders = orderPage.content;
     state.products = await Promise.all(page.content.map(async (product) => {
       const balance = await api(`/api/v1/inventory/products/${product.id}`);
       return { ...product, quantity: balance.quantity };
     }));
     setConnection(true);
     renderDashboard(page.totalElements);
+    renderOrders(orderPage.totalElements);
     populateMovementForm();
+    populateOrderCustomer();
   } catch (error) {
     setConnection(false);
     showError(`${error.message} Confira se a API e o PostgreSQL estão em execução.`);
@@ -66,7 +72,7 @@ function renderDashboard(totalElements = state.products.length) {
   byId("stat-active").textContent = `${active.length.toLocaleString("pt-BR")} ativos nesta página`;
   byId("stat-units").textContent = active.reduce((sum, product) => sum + product.quantity, 0).toLocaleString("pt-BR");
   byId("stat-empty").textContent = active.filter((product) => product.quantity === 0).length.toLocaleString("pt-BR");
-  byId("stat-suppliers").textContent = state.suppliers.filter((supplier) => supplier.active).length.toLocaleString("pt-BR");
+  byId("stat-pending-orders").textContent = state.orders.filter((order) => order.status === "PENDING").length.toLocaleString("pt-BR");
 
   const query = state.filter.trim().toLocaleLowerCase("pt-BR");
   const visible = state.products.filter((product) => !query || `${product.name} ${product.sku} ${product.categoryName}`.toLocaleLowerCase("pt-BR").includes(query));
@@ -84,11 +90,107 @@ function renderDashboard(totalElements = state.products.length) {
   byId("table-count").textContent = query ? `${shown} resultado(s)` : `${shown} produto(s) exibido(s) de ${total}`;
 }
 
+function renderOrders(totalElements = state.orders.length) {
+  byId("orders-body").innerHTML = state.orders.length ? state.orders.map((order) => {
+    const customer = state.customers.find((item) => item.id === order.customerId);
+    const statusLabels = { PENDING: "Pendente", CONFIRMED: "Confirmado", CANCELLED: "Cancelado" };
+    const statusClass = { PENDING: "pending", CONFIRMED: "confirmed", CANCELLED: "cancelled" };
+    const actions = order.status === "PENDING"
+      ? `<button class="mini-action confirm" data-order-action="confirm" data-order-id="${order.id}">Confirmar</button><button class="mini-action cancel" data-order-action="cancel" data-order-id="${order.id}">Cancelar</button>`
+      : order.status === "CONFIRMED"
+        ? `<button class="mini-action cancel" data-order-action="cancel" data-order-id="${order.id}">Cancelar e devolver</button>`
+        : "—";
+    const lineCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+    const itemSummary = order.items.map((item) => {
+      const product = state.products.find((entry) => entry.id === item.productId);
+      return product ? product.name : item.productId.slice(0, 8);
+    }).join(", ");
+    return `<tr>
+      <td><div class="order-id">#${order.id.slice(0, 8).toUpperCase()}</div><div class="order-subtitle">${order.items.length} produto(s)</div></td>
+      <td>${escapeHtml(customer ? customer.name : order.customerId.slice(0, 8))}</td>
+      <td class="order-items-cell"><strong>${lineCount} un.</strong><div class="order-subtitle">${escapeHtml(itemSummary)}</div></td>
+      <td class="price">${currency(order.total)}</td>
+      <td><span class="status-pill ${statusClass[order.status]}">${statusLabels[order.status]}</span></td>
+      <td>${dateTime(order.createdAt)}</td>
+      <td><div class="order-actions">${actions}</div></td>
+    </tr>`;
+  }).join("") : '<tr><td colspan="7" class="empty-state">Nenhum pedido cadastrado. Use “Novo pedido” para começar.</td></tr>';
+  byId("orders-count").textContent = `${state.orders.length.toLocaleString("pt-BR")} exibido(s) de ${Number(totalElements).toLocaleString("pt-BR")} pedido(s)`;
+}
+
 function populateMovementForm() {
   const products = state.products.filter((product) => product.active);
   byId("movement-product").innerHTML = '<option value="">Selecione um produto</option>' + products.map((product) => `<option value="${product.id}">${escapeHtml(product.name)} · ${escapeHtml(product.sku)} · ${product.quantity} un.</option>`).join("");
   const activeSuppliers = state.suppliers.filter((supplier) => supplier.active);
   byId("movement-supplier").innerHTML = '<option value="">Sem fornecedor associado</option>' + activeSuppliers.map((supplier) => `<option value="${supplier.id}">${escapeHtml(supplier.name)}</option>`).join("");
+}
+
+function populateOrderCustomer() {
+  const customers = state.customers.filter((customer) => customer.active);
+  byId("order-customer").innerHTML = '<option value="">Selecione um cliente ativo</option>'
+    + customers.map((customer) => `<option value="${customer.id}">${escapeHtml(customer.name)}</option>`).join("");
+}
+
+function addOrderItemRow() {
+  const row = document.createElement("div");
+  row.className = "order-item-row";
+  const options = state.products.filter((product) => product.active).map((product) =>
+    `<option value="${product.id}">${escapeHtml(product.name)} · ${escapeHtml(product.sku)} · ${currency(product.unitPrice)}</option>`).join("");
+  row.innerHTML = `<label class="form-field">Produto<select class="order-product" required><option value="">Selecione um produto</option>${options}</select></label>
+    <label class="form-field">Unidades<input class="order-quantity" type="number" min="1" step="1" value="1" required></label>
+    <button type="button" class="remove-item" aria-label="Remover produto">×</button>`;
+  row.querySelector(".order-product").addEventListener("change", () => { updateOrderProductOptions(); updateOrderTotal(); });
+  row.querySelector(".order-quantity").addEventListener("input", updateOrderTotal);
+  row.querySelector(".remove-item").addEventListener("click", () => {
+    if (byId("order-items-list").children.length > 1) row.remove();
+    updateOrderProductOptions();
+    updateOrderTotal();
+  });
+  byId("order-items-list").append(row);
+  updateOrderProductOptions();
+  updateOrderTotal();
+}
+
+function updateOrderProductOptions() {
+  const rows = [...byId("order-items-list").querySelectorAll(".order-item-row")];
+  const selected = rows.map((row) => row.querySelector(".order-product").value).filter(Boolean);
+  rows.forEach((row) => {
+    const select = row.querySelector(".order-product");
+    [...select.options].forEach((option) => {
+      option.disabled = option.value && option.value !== select.value && selected.includes(option.value);
+    });
+  });
+}
+
+function updateOrderTotal() {
+  const total = [...byId("order-items-list").querySelectorAll(".order-item-row")].reduce((sum, row) => {
+    const product = state.products.find((item) => item.id === row.querySelector(".order-product").value);
+    const quantity = Number(row.querySelector(".order-quantity").value) || 0;
+    return sum + (product ? Number(product.unitPrice) * quantity : 0);
+  }, 0);
+  byId("order-total-preview").textContent = currency(total);
+}
+
+function openOrderModal() {
+  byId("order-form").reset();
+  byId("order-form-error").hidden = true;
+  byId("order-items-list").replaceChildren();
+  addOrderItemRow();
+  byId("order-modal").hidden = false;
+}
+
+function closeOrderModal() { byId("order-modal").hidden = true; }
+
+async function transitionOrder(orderId, action) {
+  const verb = action === "confirm" ? "confirmar" : "cancelar";
+  if (action === "cancel" && !window.confirm("Cancelar este pedido? Se ele já foi confirmado, o estoque será devolvido.")) return;
+  try {
+    await api(`/api/v1/orders/${orderId}/${action}`, { method: "POST" });
+    toast(action === "confirm" ? "Pedido confirmado e estoque atualizado." : "Pedido cancelado.");
+    await loadData();
+  } catch (error) {
+    showError(`Não foi possível ${verb} o pedido: ${error.message}`);
+  }
 }
 
 function openMovement(productId = "") {
@@ -148,11 +250,16 @@ function toast(message) {
 
 byId("today-label").textContent = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).toUpperCase();
 byId("open-movement").addEventListener("click", () => openMovement());
+byId("open-order").addEventListener("click", openOrderModal);
 byId("refresh-button").addEventListener("click", loadData);
+byId("refresh-orders").addEventListener("click", loadData);
 byId("dismiss-error").addEventListener("click", hideError);
 byId("close-modal").addEventListener("click", closeMovement);
 byId("cancel-modal").addEventListener("click", closeMovement);
 byId("close-history").addEventListener("click", closeHistory);
+byId("close-order-modal").addEventListener("click", closeOrderModal);
+byId("cancel-order-modal").addEventListener("click", closeOrderModal);
+byId("add-order-item").addEventListener("click", addOrderItemRow);
 byId("search-input").addEventListener("input", (event) => { state.filter = event.target.value; renderDashboard(); });
 document.querySelectorAll(".movement-tab").forEach((tab) => tab.addEventListener("click", () => setMovementKind(tab.dataset.kind)));
 document.querySelectorAll("[data-open-movement]").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); openMovement(); }));
@@ -166,6 +273,35 @@ byId("products-body").addEventListener("click", (event) => {
 byId("products-body").addEventListener("keydown", (event) => {
   if ((event.key === "Enter" || event.key === " ") && event.target.matches("tr[data-history-id]")) {
     event.preventDefault(); showHistory(event.target.dataset.historyId);
+  }
+});
+byId("orders-body").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-order-action]");
+  if (button) transitionOrder(button.dataset.orderId, button.dataset.orderAction);
+});
+byId("order-modal").addEventListener("click", (event) => { if (event.target === byId("order-modal")) closeOrderModal(); });
+byId("order-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const items = [...byId("order-items-list").querySelectorAll(".order-item-row")].map((row) => ({
+    productId: row.querySelector(".order-product").value,
+    quantity: Number(row.querySelector(".order-quantity").value)
+  }));
+  const button = byId("submit-order");
+  button.disabled = true;
+  byId("order-form-error").hidden = true;
+  try {
+    const order = await api("/api/v1/orders", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerId: byId("order-customer").value, items })
+    });
+    closeOrderModal();
+    toast(`Pedido #${order.id.slice(0, 8).toUpperCase()} criado como pendente.`);
+    await loadData();
+  } catch (error) {
+    byId("order-form-error").textContent = error.message;
+    byId("order-form-error").hidden = false;
+  } finally {
+    button.disabled = false;
   }
 });
 byId("movement-form").addEventListener("submit", async (event) => {

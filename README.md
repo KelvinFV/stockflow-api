@@ -110,7 +110,7 @@ Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST
 
 ## Interface visual
 
-Com a API em execução, abra `http://localhost:8080/` no navegador. O painel mostra o resumo de produtos e estoque, permite buscar no catálogo, registrar entradas e saídas manuais e consultar o histórico de cada produto. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+Com a API em execução, abra `http://localhost:8080/` no navegador. O painel mostra o resumo de produtos, estoque e pedidos; permite buscar produtos, registrar entradas e saídas, consultar o histórico e criar pedidos com vários produtos. Pela tabela de pedidos, é possível confirmar pedidos pendentes ou cancelar pedidos pendentes e confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
 
 ## Objetivos
 
@@ -209,9 +209,9 @@ Suba o PostgreSQL local:
 
     docker compose up -d db
 
-Inicie a API pelo Maven Wrapper:
+Inicie a API pelo Maven Wrapper no terminal do PowerShell:
 
-    .\mvnw.cmd spring-boot:run
+    cmd.exe /d /c mvnw.cmd spring-boot:run
 
 Verifique a saúde da aplicação:
 

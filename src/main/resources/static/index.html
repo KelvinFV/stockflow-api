@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/orders.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -22,6 +23,7 @@
       <nav class="main-nav" aria-label="Navegação principal">
         <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span> Visão geral</a>
         <a class="nav-item" href="#inventory"><span class="nav-icon">▤</span> Produtos e estoque</a>
+        <a class="nav-item" href="#orders"><span class="nav-icon">▧</span> Pedidos</a>
         <a class="nav-item" href="#inventory" data-open-movement><span class="nav-icon">↕</span> Movimentações</a>
       </nav>
       <div class="sidebar-bottom">
@@ -67,10 +69,24 @@
           <div class="stat-foot">Produtos com quantidade igual a zero</div>
         </article>
         <article class="stat-card">
-          <div class="stat-top"><span class="stat-label">Fornecedores</span><span class="stat-icon violet">♙</span></div>
-          <div class="stat-value" id="stat-suppliers">—</div>
-          <div class="stat-foot">Cadastros disponíveis para entradas</div>
+          <div class="stat-top"><span class="stat-label">Pedidos pendentes</span><span class="stat-icon violet">▧</span></div>
+          <div class="stat-value" id="stat-pending-orders">—</div>
+          <div class="stat-foot">Nos últimos 100 pedidos carregados</div>
         </article>
+      </section>
+
+      <section class="content-card orders-card" id="orders">
+        <div class="card-heading">
+          <div><h2>Pedidos recentes</h2><p>Crie pedidos e acompanhe as transições de estado.</p></div>
+          <div class="table-tools"><button class="button button-primary" id="open-order"><span class="button-plus">＋</span> Novo pedido</button><button class="button button-outline" id="refresh-orders" title="Atualizar pedidos"><span class="refresh-icon">↻</span><span class="refresh-label">Atualizar</span></button></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>PEDIDO</th><th>CLIENTE</th><th>ITENS</th><th>TOTAL</th><th>STATUS</th><th>CRIADO EM</th><th></th></tr></thead>
+            <tbody id="orders-body"><tr><td colspan="7" class="empty-state">Carregando pedidos…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="table-footer"><span id="orders-count">Buscando pedidos</span><span class="footer-note">O estoque é atualizado ao confirmar ou cancelar um pedido</span></div>
       </section>
 
       <section class="content-card inventory-card" id="inventory">
@@ -92,6 +108,21 @@
 
       <footer class="page-footer"><span>StockFlow</span><span>Gestão de estoque simples e organizada</span></footer>
     </main>
+  </div>
+
+  <div class="modal-backdrop" id="order-modal" hidden>
+    <section class="modal order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+      <div class="modal-header"><div><p class="eyebrow">NOVO PEDIDO</p><h2 id="order-modal-title">Criar pedido pendente</h2></div><button class="icon-button" id="close-order-modal" aria-label="Fechar">×</button></div>
+      <form id="order-form">
+        <label class="form-field">Cliente<select id="order-customer" required><option value="">Selecione um cliente ativo</option></select></label>
+        <div class="order-items-heading"><span class="form-field-title">Produtos do pedido</span><button type="button" class="text-button" id="add-order-item">＋ Adicionar produto</button></div>
+        <div id="order-items-list"></div>
+        <div class="order-total"><span>Total calculado pelo servidor</span><strong id="order-total-preview">R$ 0,00</strong></div>
+        <p class="form-hint">O pedido começa pendente e não reserva estoque. O preço fica registrado no momento da criação.</p>
+        <p class="form-error" id="order-form-error" hidden></p>
+        <div class="modal-actions"><button type="button" class="button button-outline" id="cancel-order-modal">Cancelar</button><button type="submit" class="button button-primary" id="submit-order">Criar pedido</button></div>
+      </form>
+    </section>
   </div>
 
   <div class="modal-backdrop" id="movement-modal" hidden>
