@@ -2,6 +2,8 @@ package com.stockflow.order;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
+import java.util.List;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -9,6 +11,18 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UUID> {
+
+    @Query("""
+            select new com.stockflow.order.OrderStatusPeriodAggregate(
+                o.status, count(distinct o.id), sum(item.quantity * item.unitPrice))
+            from CustomerOrder o
+            left join o.items item
+            where o.createdAt >= :start and o.createdAt < :end
+            group by o.status
+            """)
+    List<OrderStatusPeriodAggregate> summarizeByCreatedAt(
+            @Param("start") Instant start,
+            @Param("end") Instant end);
 
     @Query("select distinct o from CustomerOrder o left join fetch o.items where o.id = :id")
     Optional<CustomerOrder> findDetailedById(@Param("id") UUID id);

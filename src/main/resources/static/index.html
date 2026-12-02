@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/orders.css">
-  <script src="/app.js?v=minimum-stock-1" defer></script>
+  <script src="/app.js?v=order-summary-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -98,6 +98,26 @@
             <button type="button" class="button button-primary" data-registration-type="product">＋ Produto</button>
           </div>
         </div>
+      </section>
+
+      <section class="content-card order-summary-card" aria-labelledby="order-summary-heading">
+        <div class="card-heading">
+          <div><h2 id="order-summary-heading">Resumo de pedidos por período</h2><p>Consulte pedidos criados no intervalo selecionado.</p></div>
+          <form class="summary-filter" id="order-summary-form">
+            <label>De <input id="summary-from" type="date" required></label>
+            <label>Até <input id="summary-to" type="date" required></label>
+            <button class="button button-outline" id="load-summary" type="submit">Consultar</button>
+          </form>
+        </div>
+        <p class="summary-error" id="summary-error" role="alert" hidden></p>
+        <div class="summary-stats" aria-live="polite">
+          <article><span>Total de pedidos</span><strong id="summary-total">—</strong></article>
+          <article><span>Pendentes</span><strong id="summary-pending">—</strong></article>
+          <article><span>Confirmados</span><strong id="summary-confirmed">—</strong></article>
+          <article><span>Cancelados</span><strong id="summary-cancelled">—</strong></article>
+          <article><span>Valor confirmado</span><strong id="summary-revenue">—</strong></article>
+        </div>
+        <div class="table-footer"><span id="summary-period">Selecione um período</span><span class="footer-note">O valor considera somente pedidos confirmados</span></div>
       </section>
 
       <section class="content-card orders-card" id="orders">

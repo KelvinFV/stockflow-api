@@ -59,6 +59,7 @@ async function loadData() {
     renderOrders(orderPage.totalElements);
     populateMovementForm();
     populateOrderCustomer();
+    loadOrderSummary();
   } catch (error) {
     setConnection(false);
     showError(`${error.message} Confira se a API e o PostgreSQL estão em execução.`);
@@ -344,7 +345,43 @@ function toast(message) {
   window.setTimeout(() => element.classList.remove("show"), 2800);
 }
 
+function localDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function loadOrderSummary(event) {
+  event?.preventDefault();
+  const from = byId("summary-from").value;
+  const to = byId("summary-to").value;
+  const button = byId("load-summary");
+  const error = byId("summary-error");
+  if (!from || !to) return;
+  button.disabled = true;
+  error.hidden = true;
+  try {
+    const summary = await api(`/api/v1/orders/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    byId("summary-total").textContent = summary.totalOrders.toLocaleString("pt-BR");
+    byId("summary-pending").textContent = summary.pendingOrders.toLocaleString("pt-BR");
+    byId("summary-confirmed").textContent = summary.confirmedOrders.toLocaleString("pt-BR");
+    byId("summary-cancelled").textContent = summary.cancelledOrders.toLocaleString("pt-BR");
+    byId("summary-revenue").textContent = currency(summary.confirmedRevenue);
+    byId("summary-period").textContent = `Período: ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${from}T12:00:00Z`))} a ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${to}T12:00:00Z`))}`;
+  } catch (requestError) {
+    error.textContent = requestError.message;
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 byId("today-label").textContent = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).toUpperCase();
+const today = new Date();
+byId("summary-from").value = localDateInput(new Date(today.getFullYear(), today.getMonth(), 1));
+byId("summary-to").value = localDateInput(today);
+byId("order-summary-form").addEventListener("submit", loadOrderSummary);
 byId("open-movement").addEventListener("click", () => openMovement());
 byId("open-order").addEventListener("click", openOrderModal);
 byId("refresh-button").addEventListener("click", loadData);

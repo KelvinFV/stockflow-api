@@ -48,6 +48,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | GET | /api/v1/inventory/low-stock | Lista produtos ativos cujo saldo está no limite mínimo ou abaixo dele. |
 | POST | /api/v1/orders | Cria um pedido pendente com itens e preços atuais. |
 | GET | /api/v1/orders | Lista pedidos com paginação. |
+| GET | /api/v1/orders/summary?from=AAAA-MM-DD&to=AAAA-MM-DD | Resume quantidade por estado e valor confirmado no período (datas inclusivas em horário de São Paulo). |
 | GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
 | POST | /api/v1/orders/{id}/confirm | Confirma o pedido e baixa o estoque em uma transação. |
 | POST | /api/v1/orders/{id}/cancel | Cancela o pedido; se já confirmado, devolve o estoque na mesma transação. |
@@ -111,9 +112,15 @@ Exemplo para criar um pedido pendente; o total é calculado pela API usando os p
 
 Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST /api/v1/orders/UUID-DO-PEDIDO/cancel` para cancelar. Pedidos pendentes não reservam estoque; a confirmação valida e baixa todos os itens de uma só vez.
 
+Exemplo de resumo de pedidos de um período (datas no fuso de São Paulo, incluindo os dois dias):
+
+    GET /api/v1/orders/summary?from=2026-12-01&to=2026-12-31
+
+O resultado informa o total de pedidos e a quantidade pendente, confirmada e cancelada. `confirmedRevenue` soma os itens apenas dos pedidos confirmados no intervalo.
+
 ## Interface visual
 
-Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa e define seu estoque mínimo (inteiro maior ou igual a zero, padrão zero). O painel mostra o resumo de produtos, estoque e pedidos, destaca o saldo comparado ao mínimo e lista produtos ativos no limite ou abaixo dele. Também permite registrar entradas e saídas e consultar o histórico. Na tabela de pedidos, é possível criar pedidos com vários produtos, confirmar pedidos pendentes ou cancelar pedidos pendentes e confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa e define seu estoque mínimo (inteiro maior ou igual a zero, padrão zero). O painel mostra o resumo de produtos, estoque e pedidos, destaca o saldo comparado ao mínimo e lista produtos ativos no limite ou abaixo dele. O bloco **Resumo de pedidos por período** permite escolher as datas e consulta total, status e valor confirmado. Também é possível registrar entradas e saídas, consultar o histórico, criar pedidos com vários produtos, confirmar pedidos pendentes e cancelar pedidos pendentes ou confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
 
 ## Objetivos
 
@@ -131,7 +138,7 @@ Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **
 - Pedidos: criação com itens e total calculado pela API.
 - Ciclo de pedidos: confirmação e cancelamento com atualização transacional do estoque.
 - Consulta: paginação e filtros por nome, categoria, status e período.
-- Relatórios: produtos abaixo do limite de estoque implementado; resumo de pedidos por período permanece planejado.
+- Relatórios: produtos no limite/abaixo do estoque mínimo e resumo de pedidos por período implementados.
 - Segurança: autenticação e autorização por papéis ADMIN e OPERATOR, adicionadas depois que o núcleo funcional estiver estável.
 
 ## Regras de negócio centrais
@@ -184,7 +191,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
 - [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
 - [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
-- [ ] **6. Consulta e relatórios** — paginação, filtros e relatório de estoque baixo implementados; resumo de pedidos por período pendente.
+- [ ] **6. Consulta e relatórios** — paginação e filtros de catálogo, relatório de estoque baixo e resumo de pedidos por período implementados; filtros por estado na listagem de pedidos permanecem pendentes.
 - [ ] **7. Autenticação e autorização** — proteger os endpoints no servidor e aplicar os papéis ADMIN e OPERATOR; manter segredos fora do código e dos logs.
 - [ ] **8. Execução reproduzível e documentação** — preparar Docker Compose, exemplos de chamadas, instruções de configuração e execução, decisões arquiteturais e limitações conhecidas.
 - [ ] **9. Revisão para publicação** — executar verificações automatizadas, revisar segurança e documentação e publicar apenas funcionalidades realmente entregues.

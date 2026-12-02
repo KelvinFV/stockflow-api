@@ -11,6 +11,7 @@ import com.stockflow.partner.PartnerRepository;
 import com.stockflow.partner.PartnerType;
 import com.stockflow.shared.api.PageResponse;
 import com.stockflow.shared.error.ConflictException;
+import com.stockflow.shared.error.InvalidRequestException;
 import com.stockflow.shared.error.ResourceNotFoundException;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,6 +20,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -26,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CustomerOrderService {
+
+    private static final ZoneId REPORT_ZONE = ZoneId.of("America/Sao_Paulo");
 
     private final CustomerOrderRepository orderRepository;
     private final ProductRepository productRepository;
@@ -77,6 +83,33 @@ public class CustomerOrderService {
     public PageResponse<OrderResponse> findAll(Pageable pageable) {
         Page<OrderResponse> page = orderRepository.findAll(pageable).map(OrderResponse::from);
         return PageResponse.from(page);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderPeriodSummary summarize(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw new InvalidRequestException("A data inicial deve ser anterior ou igual à data final.");
+        }
+        var start = from.atStartOfDay(REPORT_ZONE).toInstant();
+        var end = to.plusDays(1).atStartOfDay(REPORT_ZONE).toInstant();
+        long pending = 0;
+        long confirmed = 0;
+        long cancelled = 0;
+        BigDecimal confirmedRevenue = BigDecimal.ZERO;
+
+        for (OrderStatusPeriodAggregate aggregate : orderRepository.summarizeByCreatedAt(start, end)) {
+            switch (aggregate.status()) {
+                case PENDING -> pending = aggregate.orderCount();
+                case CONFIRMED -> {
+                    confirmed = aggregate.orderCount();
+                    confirmedRevenue = aggregate.orderValue();
+                }
+                case CANCELLED -> cancelled = aggregate.orderCount();
+            }
+        }
+
+        return new OrderPeriodSummary(from, to, pending + confirmed + cancelled,
+                pending, confirmed, cancelled, confirmedRevenue);
     }
 
     @Transactional
