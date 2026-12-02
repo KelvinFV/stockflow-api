@@ -54,6 +54,10 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | POST | /api/v1/orders/{id}/cancel | Cancela o pedido; se já confirmado, devolve o estoque na mesma transação. |
 | GET | /actuator/health | Informa a saúde da aplicação e do banco. |
 
+## Documentação interativa da API
+
+Com a aplicação em execução, acesse `http://localhost:8080/swagger-ui/api-docs.html` para explorar os endpoints, ver os formatos de entrada e resposta e usar **Try it out**. A especificação OpenAPI em JSON fica em `http://localhost:8080/v3/api-docs` e em YAML em `http://localhost:8080/v3/api-docs.yaml`. As chamadas feitas pelo Swagger alteram o banco local quando usam operações de criação, atualização ou movimentação.
+
 Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
 
 Exemplo para criar uma categoria:
@@ -188,7 +192,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 ## Etapas de implementação
 
 - [x] **1. Planejamento e modelagem** — requisitos, casos de uso e modelo inicial registrados em docs/modelo-dados-v1.md.
-- [ ] **2. Fundação da aplicação** — escolher versões compatíveis, criar o projeto Spring Boot, configurar PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI.
+- [x] **2. Fundação da aplicação** — versões compatíveis, projeto Spring Boot, PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI/Swagger.
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
 - [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
 - [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
@@ -232,7 +236,7 @@ As credenciais do Compose e de application.properties são apenas para desenvolv
 
 ## Documentação do projeto
 
-Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos. A documentação da API será mantida junto ao código e disponibilizada via OpenAPI quando a aplicação estiver configurada.
+Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos. A documentação OpenAPI é gerada a partir dos controllers, contratos e anotações do código; o Swagger UI fica disponível em `/swagger-ui/api-docs.html`.
 
 ## Status
 
