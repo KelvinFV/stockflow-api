@@ -1,4 +1,4 @@
-const state = { products: [], suppliers: [], customers: [], orders: [], filter: "", movementKind: "entries", loading: false };
+const state = { products: [], suppliers: [], customers: [], orders: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false };
 const byId = (id) => document.getElementById(id);
 
 async function api(path, options = {}) {
@@ -116,6 +116,16 @@ function renderOrders(totalElements = state.orders.length) {
     </tr>`;
   }).join("") : '<tr><td colspan="7" class="empty-state">Nenhum pedido cadastrado. Use “Novo pedido” para começar.</td></tr>';
   byId("orders-count").textContent = `${state.orders.length.toLocaleString("pt-BR")} exibido(s) de ${Number(totalElements).toLocaleString("pt-BR")} pedido(s)`;
+  byId("orders-body").querySelectorAll("[data-order-action]").forEach((button) => {
+    const orderId = button.dataset.orderId;
+    const action = button.dataset.orderAction;
+    button.type = "button";
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      transitionOrder(orderId, action, button);
+    });
+  });
 }
 
 function populateMovementForm() {
@@ -181,15 +191,21 @@ function openOrderModal() {
 
 function closeOrderModal() { byId("order-modal").hidden = true; }
 
-async function transitionOrder(orderId, action) {
+async function transitionOrder(orderId, action, button) {
   const verb = action === "confirm" ? "confirmar" : "cancelar";
   if (action === "cancel" && !window.confirm("Cancelar este pedido? Se ele já foi confirmado, o estoque será devolvido.")) return;
+  if (state.transitioningOrders.has(orderId)) return;
+  state.transitioningOrders.add(orderId);
+  button.disabled = true;
   try {
     await api(`/api/v1/orders/${orderId}/${action}`, { method: "POST" });
     toast(action === "confirm" ? "Pedido confirmado e estoque atualizado." : "Pedido cancelado.");
     await loadData();
   } catch (error) {
     showError(`Não foi possível ${verb} o pedido: ${error.message}`);
+  } finally {
+    state.transitioningOrders.delete(orderId);
+    button.disabled = false;
   }
 }
 
@@ -274,10 +290,6 @@ byId("products-body").addEventListener("keydown", (event) => {
   if ((event.key === "Enter" || event.key === " ") && event.target.matches("tr[data-history-id]")) {
     event.preventDefault(); showHistory(event.target.dataset.historyId);
   }
-});
-byId("orders-body").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-order-action]");
-  if (button) transitionOrder(button.dataset.orderId, button.dataset.orderAction);
 });
 byId("order-modal").addEventListener("click", (event) => { if (event.target === byId("order-modal")) closeOrderModal(); });
 byId("order-form").addEventListener("submit", async (event) => {

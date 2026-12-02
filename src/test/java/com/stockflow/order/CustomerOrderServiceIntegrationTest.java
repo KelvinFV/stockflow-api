@@ -33,9 +33,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 class CustomerOrderServiceIntegrationTest {
 
     @Autowired
@@ -58,6 +64,9 @@ class CustomerOrderServiceIntegrationTest {
 
     @Autowired
     private CustomerOrderRepository orderRepository;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @MockitoSpyBean
     private StockMovementRepository movementRepository;
@@ -151,6 +160,21 @@ class CustomerOrderServiceIntegrationTest {
         assertEquals(10, inventoryService.getBalance(productId).quantity());
         assertEquals(0, movementsOfType(MovementType.SALE).size());
         assertEquals(0, movementsOfType(MovementType.CANCELLATION_RETURN).size());
+    }
+
+    @Test
+    void cancelEndpointChangesOnlyTheOrderInThePath() throws Exception {
+        OrderResponse orderToCancel = createOrder(2);
+        OrderResponse orderToKeepPending = createOrder(1);
+
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", orderToCancel.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orderToCancel.id().toString()))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertEquals(OrderStatus.CANCELLED, orderService.findById(orderToCancel.id()).status());
+        assertEquals(OrderStatus.PENDING, orderService.findById(orderToKeepPending.id()).status());
+        assertEquals(10, inventoryService.getBalance(productId).quantity());
     }
 
     @Test
