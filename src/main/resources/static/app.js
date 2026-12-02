@@ -1,4 +1,4 @@
-const state = { products: [], suppliers: [], customers: [], orders: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false };
+const state = { products: [], suppliers: [], customers: [], categories: [], orders: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false };
 const byId = (id) => document.getElementById(id);
 
 async function api(path, options = {}) {
@@ -37,14 +37,16 @@ async function loadData() {
   byId("refresh-button").disabled = true;
   byId("table-count").innerHTML = '<span class="spinner"></span> Atualizando dados';
   try {
-    const [page, suppliers, customers, orderPage] = await Promise.all([
+    const [page, suppliers, customers, categories, orderPage] = await Promise.all([
       api("/api/v1/products?size=500&sort=name,asc"),
       api("/api/v1/suppliers?sort=name,asc"),
       api("/api/v1/customers?sort=name,asc"),
+      api("/api/v1/categories"),
       api("/api/v1/orders?size=100&sort=createdAt,desc")
     ]);
     state.suppliers = suppliers;
     state.customers = customers;
+    state.categories = categories;
     state.orders = orderPage.content;
     state.products = await Promise.all(page.content.map(async (product) => {
       const balance = await api(`/api/v1/inventory/products/${product.id}`);
@@ -139,6 +141,70 @@ function populateOrderCustomer() {
   const customers = state.customers.filter((customer) => customer.active);
   byId("order-customer").innerHTML = '<option value="">Selecione um cliente ativo</option>'
     + customers.map((customer) => `<option value="${customer.id}">${escapeHtml(customer.name)}</option>`).join("");
+}
+
+const registrationConfig = {
+  customer: { eyebrow: "NOVO CLIENTE", title: "Cadastrar cliente", endpoint: "customers", button: "Salvar cliente" },
+  supplier: { eyebrow: "NOVO FORNECEDOR", title: "Cadastrar fornecedor", endpoint: "suppliers", button: "Salvar fornecedor" },
+  category: { eyebrow: "NOVA CATEGORIA", title: "Cadastrar categoria", endpoint: "categories", button: "Salvar categoria" },
+  product: { eyebrow: "NOVO PRODUTO", title: "Cadastrar produto", endpoint: "products", button: "Salvar produto" }
+};
+
+function openRegistration(type) {
+  const config = registrationConfig[type];
+  if (!config) return;
+  const form = byId("registration-form");
+  form.reset();
+  form.dataset.type = type;
+  byId("registration-form-error").hidden = true;
+  byId("registration-modal-eyebrow").textContent = config.eyebrow;
+  byId("registration-modal-title").textContent = config.title;
+  byId("submit-registration").textContent = config.button;
+
+  if (type === "category") {
+    byId("registration-fields").innerHTML = '<label class="form-field">Nome da categoria<input name="name" type="text" maxlength="80" placeholder="Ex.: Ferramentas" required></label>';
+  } else if (type === "customer" || type === "supplier") {
+    byId("registration-fields").innerHTML = `
+      <label class="form-field">Nome<input name="name" type="text" maxlength="120" placeholder="Nome do ${type === "customer" ? "cliente" : "fornecedor"}" required></label>
+      <label class="form-field">E-mail <span class="optional-label">(opcional)</span><input name="email" type="email" maxlength="254" placeholder="contato@example.com"></label>
+      <label class="form-field">Telefone <span class="optional-label">(opcional)</span><input name="phone" type="tel" maxlength="24" pattern="^\\+?[0-9() .-]{8,24}$" placeholder="+55 11 3333-4444"></label>`;
+  } else {
+    const categories = state.categories.filter((category) => category.active);
+    const categoryOptions = categories.map((category) =>
+      `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join("");
+    const categoryHint = categories.length ? "" : '<p class="category-empty-hint">Cadastre uma categoria para poder associá-la ao produto. <button type="button" class="text-button" data-registration-type="category">Criar categoria</button></p>';
+    byId("registration-fields").innerHTML = `
+      <label class="form-field">SKU<input name="sku" type="text" maxlength="32" placeholder="Ex.: FERR-001" required></label>
+      <label class="form-field">Nome do produto<input name="name" type="text" maxlength="120" placeholder="Ex.: Chave inglesa" required></label>
+      <label class="form-field">Descrição <span class="optional-label">(opcional)</span><textarea name="description" maxlength="1000" placeholder="Detalhes do produto"></textarea></label>
+      <label class="form-field">Preço unitário<input name="unitPrice" type="number" min="0.01" step="0.01" placeholder="0,00" required></label>
+      <label class="form-field">Categoria<select name="categoryId" required><option value="">Selecione uma categoria</option>${categoryOptions}</select></label>${categoryHint}`;
+  }
+  byId("registration-modal").hidden = false;
+  byId("registration-fields").querySelector("input, select")?.focus();
+}
+
+function closeRegistration() { byId("registration-modal").hidden = true; }
+
+function registrationPayload(type, formData) {
+  if (type === "category") return { name: String(formData.get("name")).trim() };
+  if (type === "customer" || type === "supplier") {
+    const payload = { name: String(formData.get("name")).trim() };
+    const email = String(formData.get("email") || "").trim();
+    const phone = String(formData.get("phone") || "").trim();
+    if (email) payload.email = email;
+    if (phone) payload.phone = phone;
+    return payload;
+  }
+  const payload = {
+    sku: String(formData.get("sku")).trim(),
+    name: String(formData.get("name")).trim(),
+    unitPrice: Number(formData.get("unitPrice")),
+    categoryId: formData.get("categoryId")
+  };
+  const description = String(formData.get("description") || "").trim();
+  if (description) payload.description = description;
+  return payload;
 }
 
 function addOrderItemRow() {
@@ -275,6 +341,8 @@ byId("cancel-modal").addEventListener("click", closeMovement);
 byId("close-history").addEventListener("click", closeHistory);
 byId("close-order-modal").addEventListener("click", closeOrderModal);
 byId("cancel-order-modal").addEventListener("click", closeOrderModal);
+byId("close-registration-modal").addEventListener("click", closeRegistration);
+byId("cancel-registration-modal").addEventListener("click", closeRegistration);
 byId("add-order-item").addEventListener("click", addOrderItemRow);
 byId("search-input").addEventListener("input", (event) => { state.filter = event.target.value; renderDashboard(); });
 document.querySelectorAll(".movement-tab").forEach((tab) => tab.addEventListener("click", () => setMovementKind(tab.dataset.kind)));
@@ -292,6 +360,45 @@ byId("products-body").addEventListener("keydown", (event) => {
   }
 });
 byId("order-modal").addEventListener("click", (event) => { if (event.target === byId("order-modal")) closeOrderModal(); });
+byId("registration-modal").addEventListener("click", (event) => {
+  if (event.target === byId("registration-modal")) closeRegistration();
+});
+document.body.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-registration-type]");
+  if (!button) return;
+  event.preventDefault();
+  openRegistration(button.dataset.registrationType);
+});
+byId("registration-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const type = form.dataset.type;
+  const config = registrationConfig[type];
+  const button = byId("submit-registration");
+  button.disabled = true;
+  byId("registration-form-error").hidden = true;
+  try {
+    const payload = registrationPayload(type, new FormData(form));
+    await api(`/api/v1/${config.endpoint}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    closeRegistration();
+    const successMessages = {
+      customer: "Cliente cadastrado com sucesso.",
+      supplier: "Fornecedor cadastrado com sucesso.",
+      category: "Categoria cadastrada com sucesso.",
+      product: "Produto cadastrado com sucesso."
+    };
+    toast(successMessages[type]);
+    await loadData();
+  } catch (error) {
+    byId("registration-form-error").textContent = error.message;
+    byId("registration-form-error").hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
 byId("order-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const items = [...byId("order-items-list").querySelectorAll(".order-item-row")].map((row) => ({

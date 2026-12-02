@@ -110,7 +110,7 @@ Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST
 
 ## Interface visual
 
-Com a API em execução, abra `http://localhost:8080/` no navegador. O painel mostra o resumo de produtos, estoque e pedidos; permite buscar produtos, registrar entradas e saídas, consultar o histórico e criar pedidos com vários produtos. Pela tabela de pedidos, é possível confirmar pedidos pendentes ou cancelar pedidos pendentes e confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa. O painel também mostra o resumo de produtos, estoque e pedidos, permite registrar entradas e saídas e consultar o histórico. Na tabela de pedidos, é possível criar pedidos com vários produtos, confirmar pedidos pendentes ou cancelar pedidos pendentes e confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
 
 ## Objetivos
 
