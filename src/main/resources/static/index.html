@@ -139,7 +139,7 @@
       <section class="content-card orders-card" id="orders">
         <div class="card-heading">
           <div><h2>Pedidos recentes</h2><p>Crie pedidos e acompanhe as transições de estado.</p></div>
-          <div class="table-tools"><button class="button button-primary" id="open-order"><span class="button-plus">＋</span> Novo pedido</button><button class="button button-outline" id="refresh-orders" title="Atualizar pedidos"><span class="refresh-icon">↻</span><span class="refresh-label">Atualizar</span></button></div>
+          <div class="table-tools"><label class="order-status-filter">Estado <select id="order-status-filter" aria-label="Filtrar pedidos por estado"><option value="">Todos</option><option value="PENDING">Pendente</option><option value="CONFIRMED">Confirmado</option><option value="CANCELLED">Cancelado</option></select></label><button class="button button-primary" id="open-order"><span class="button-plus">＋</span> Novo pedido</button><button class="button button-outline" id="refresh-orders" title="Atualizar pedidos"><span class="refresh-icon">↻</span><span class="refresh-label">Atualizar</span></button></div>
         </div>
         <div class="table-wrap">
           <table>

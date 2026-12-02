@@ -6,3 +6,5 @@
 @media(max-width:700px){.orders-card{margin-top:12px}.order-modal{max-height:calc(100vh - 20px)}.order-item-row{grid-template-columns:minmax(0,1fr) 78px 28px;gap:5px}.orders-card .card-heading .table-tools{justify-content:space-between}.orders-card .card-heading .button{flex:1}}
 @media(max-width:700px){.registration-card{margin-top:12px}.registration-actions{width:100%}.registration-actions .button{flex:1}.registration-modal{max-height:calc(100vh - 20px);overflow:auto}}
 @media(max-width:800px){.order-summary-card .card-heading{align-items:flex-start;flex-direction:column}.summary-filter{width:100%;flex-wrap:wrap}.summary-filter label{flex:1}.summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-stats article:last-child{grid-column:span 2}}
+.order-status-filter{display:flex;align-items:center;gap:6px;color:#727c74;font-size:9px}
+.order-status-filter select{height:34px;border:1px solid #e2e7e2;border-radius:6px;background:#fff;color:#354039;padding:0 8px;font-size:10px}

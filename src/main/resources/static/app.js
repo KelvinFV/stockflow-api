@@ -80,6 +80,18 @@ async function loadData() {
   }
 }
 
+async function loadFilteredOrders() {
+  const status = byId("order-status-filter").value;
+  const query = new URLSearchParams({ size: "100", sort: "createdAt,desc" });
+  if (status) query.set("status", status);
+  try {
+    const page = await api(`/api/v1/orders?${query}`);
+    renderOrders(page.totalElements, page.content);
+  } catch (error) {
+    showError(`Não foi possível filtrar os pedidos: ${error.message}`);
+  }
+}
+
 function renderDashboard(totalElements = state.products.length) {
   const active = state.products.filter((product) => product.active);
   byId("stat-products").textContent = totalElements.toLocaleString("pt-BR");
@@ -114,8 +126,8 @@ function renderDashboard(totalElements = state.products.length) {
   byId("table-count").textContent = query ? `${shown} resultado(s)` : `${shown} produto(s) exibido(s) de ${total}`;
 }
 
-function renderOrders(totalElements = state.orders.length) {
-  byId("orders-body").innerHTML = state.orders.length ? state.orders.map((order) => {
+function renderOrders(totalElements = state.orders.length, orders = state.orders) {
+  byId("orders-body").innerHTML = orders.length ? orders.map((order) => {
     const customer = state.customers.find((item) => item.id === order.customerId);
     const statusLabels = { PENDING: "Pendente", CONFIRMED: "Confirmado", CANCELLED: "Cancelado" };
     const statusClass = { PENDING: "pending", CONFIRMED: "confirmed", CANCELLED: "cancelled" };
@@ -139,7 +151,7 @@ function renderOrders(totalElements = state.orders.length) {
       <td><div class="order-actions">${actions}</div></td>
     </tr>`;
   }).join("") : '<tr><td colspan="7" class="empty-state">Nenhum pedido cadastrado. Use “Novo pedido” para começar.</td></tr>';
-  byId("orders-count").textContent = `${state.orders.length.toLocaleString("pt-BR")} exibido(s) de ${Number(totalElements).toLocaleString("pt-BR")} pedido(s)`;
+  byId("orders-count").textContent = `${orders.length.toLocaleString("pt-BR")} exibido(s) de ${Number(totalElements).toLocaleString("pt-BR")} pedido(s)`;
   byId("orders-body").querySelectorAll("[data-order-action]").forEach((button) => {
     const orderId = button.dataset.orderId;
     const action = button.dataset.orderAction;
@@ -458,6 +470,7 @@ byId("open-movement").addEventListener("click", () => openMovement());
 byId("open-order").addEventListener("click", openOrderModal);
 byId("refresh-button").addEventListener("click", loadData);
 byId("refresh-orders").addEventListener("click", loadData);
+byId("order-status-filter").addEventListener("change", loadFilteredOrders);
 byId("dismiss-error").addEventListener("click", hideError);
 byId("close-modal").addEventListener("click", closeMovement);
 byId("cancel-modal").addEventListener("click", closeMovement);

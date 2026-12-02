@@ -93,8 +93,8 @@ public class CustomerOrderService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<OrderResponse> findAll(Pageable pageable) {
-        Page<OrderResponse> page = orderRepository.findAll(pageable).map(OrderResponse::from);
+    public PageResponse<OrderResponse> findAll(OrderStatus status, Pageable pageable) {
+        Page<OrderResponse> page = orderRepository.findAllByStatus(status, pageable).map(OrderResponse::from);
         return PageResponse.from(page);
     }
 

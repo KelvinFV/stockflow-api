@@ -44,9 +44,10 @@ public class OrderController {
     @GetMapping
     @Operation(summary = "Listar pedidos")
     public PageResponse<OrderResponse> findAll(
+            @RequestParam(required = false) OrderStatus status,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
-        return orderService.findAll(pageable);
+        return orderService.findAll(status, pageable);
     }
 
     @GetMapping("/summary")

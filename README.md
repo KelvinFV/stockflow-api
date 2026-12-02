@@ -47,7 +47,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | POST | /api/v1/inventory/products/{productId}/exits | Registra uma saída manual se houver saldo suficiente. |
 | GET | /api/v1/inventory/low-stock | Lista produtos ativos cujo saldo está no limite mínimo ou abaixo dele. |
 | POST | /api/v1/orders | Cria um pedido pendente se cada quantidade couber no saldo disponível; itens recebem os preços atuais. |
-| GET | /api/v1/orders | Lista pedidos com paginação. |
+| GET | /api/v1/orders | Lista pedidos com paginação e filtro opcional por estado (`PENDING`, `CONFIRMED` ou `CANCELLED`). |
 | GET | /api/v1/orders/summary?from=AAAA-MM-DD&to=AAAA-MM-DD | Resume quantidade por estado e valor confirmado no período (datas inclusivas em horário de São Paulo). |
 | GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
 | POST | /api/v1/orders/{id}/confirm | Confirma o pedido e baixa o estoque em uma transação. |
@@ -64,7 +64,7 @@ O login recebe `email` e `password` em `POST /api/v1/auth/login` e retorna `acce
 
 Com a aplicação em execução, acesse `http://localhost:8080/swagger-ui/api-docs.html` para explorar os endpoints, ver os formatos de entrada e resposta e usar **Try it out**. Primeiro chame `POST /api/v1/auth/login` com as credenciais configuradas e use **Authorize** com o token retornado. A especificação OpenAPI em JSON fica em `http://localhost:8080/v3/api-docs` e em YAML em `http://localhost:8080/v3/api-docs.yaml`. As chamadas feitas pelo Swagger alteram o banco local quando usam operações de criação, atualização ou movimentação.
 
-Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
+Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A listagem de pedidos aceita `status`; por exemplo, `GET /api/v1/orders?status=PENDING`. A paginação usa page, size e sort.
 
 Exemplo para criar uma categoria:
 
@@ -203,7 +203,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
 - [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
 - [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
-- [ ] **6. Consulta e relatórios** — paginação e filtros de catálogo, relatório de estoque baixo e resumo de pedidos por período implementados; filtros por estado na listagem de pedidos permanecem pendentes.
+- [x] **6. Consulta e relatórios** — paginação e filtros de catálogo e pedidos, relatório de estoque baixo e resumo de pedidos por período implementados.
 - [x] **7. Autenticação e autorização** — login JWT, senhas BCrypt, bootstrap configurável do primeiro ADMIN e papéis ADMIN/OPERATOR; segredos ficam fora do repositório.
 - [ ] **8. Execução reproduzível e documentação** — preparar Docker Compose, exemplos de chamadas, instruções de configuração e execução, decisões arquiteturais e limitações conhecidas.
 - [ ] **9. Revisão para publicação** — executar verificações automatizadas, revisar segurança e documentação e publicar apenas funcionalidades realmente entregues.
