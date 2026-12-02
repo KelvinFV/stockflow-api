@@ -13,6 +13,7 @@ import com.stockflow.inventory.InventoryBalanceRepository;
 import com.stockflow.inventory.InventoryService;
 import com.stockflow.inventory.MovementType;
 import com.stockflow.inventory.StockChangeRequest;
+import com.stockflow.inventory.StockExitRequest;
 import com.stockflow.inventory.StockMovement;
 import com.stockflow.inventory.StockMovementRepository;
 import com.stockflow.partner.Partner;
@@ -137,10 +138,11 @@ class CustomerOrderServiceIntegrationTest {
     @Test
     void rejectsConfirmationWhenAnyOrderItemLacksStockWithoutPartialDeduction() {
         UUID secondProductId = createProduct(new BigDecimal("5.00"));
-        inventoryService.registerEntry(secondProductId, new StockChangeRequest(1, null));
+        inventoryService.registerEntry(secondProductId, new StockChangeRequest(2, null));
         OrderResponse pending = createOrder(List.of(
                 new CreateOrderItemRequest(productId, 2),
                 new CreateOrderItemRequest(secondProductId, 2)));
+        inventoryService.registerExit(secondProductId, new StockExitRequest(1));
 
         assertThrows(ConflictException.class, () -> orderService.confirm(pending.id()));
 

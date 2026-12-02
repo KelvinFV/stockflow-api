@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/orders.css">
-  <script src="/app.js?v=order-summary-1" defer></script>
+  <script src="/app.js?v=order-stock-limit-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -163,7 +163,7 @@
         <div class="order-items-heading"><span class="form-field-title">Produtos do pedido</span><button type="button" class="text-button" id="add-order-item">＋ Adicionar produto</button></div>
         <div id="order-items-list"></div>
         <div class="order-total"><span>Total calculado pelo servidor</span><strong id="order-total-preview">R$ 0,00</strong></div>
-        <p class="form-hint">O pedido começa pendente e não reserva estoque. O preço fica registrado no momento da criação.</p>
+        <p class="form-hint">A quantidade não pode superar o saldo disponível. O pedido pendente não reserva estoque, então o saldo será conferido novamente na confirmação.</p>
         <p class="form-error" id="order-form-error" hidden></p>
         <div class="modal-actions"><button type="button" class="button button-outline" id="cancel-order-modal">Cancelar</button><button type="submit" class="button button-primary" id="submit-order">Criar pedido</button></div>
       </form>

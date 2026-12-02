@@ -59,17 +59,30 @@ public class CustomerOrderService {
 
         CustomerOrder order = new CustomerOrder(request.customerId());
         Set<UUID> productIds = new HashSet<>();
-        for (CreateOrderItemRequest itemRequest : request.items()) {
-            if (!productIds.add(itemRequest.productId())) {
+        for (CreateOrderItemRequest item : request.items()) {
+            if (!productIds.add(item.productId())) {
                 throw new ConflictException("Um produto não pode aparecer mais de uma vez no pedido.");
             }
-            Product product = productRepository.findById(itemRequest.productId())
+        }
+
+        List<CreateOrderItemRequest> sortedItems = request.items().stream()
+                .sorted(Comparator.comparing(CreateOrderItemRequest::productId))
+                .toList();
+        for (CreateOrderItemRequest item : sortedItems) {
+            Product product = productRepository.findByIdForUpdate(item.productId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Produto não encontrado: " + itemRequest.productId()));
+                            "Produto não encontrado: " + item.productId()));
             if (!product.isActive()) {
                 throw new ConflictException("Produto inativo não pode ser incluído em um pedido.");
             }
-            order.addItem(product.getId(), itemRequest.quantity(), product.getUnitPrice());
+            int available = balanceRepository.findById(product.getId())
+                    .map(InventoryBalance::getQuantity)
+                    .orElse(0);
+            if (item.quantity() > available) {
+                throw new ConflictException("Estoque insuficiente para " + product.getName()
+                        + ". Disponível: " + available + " unidade(s).");
+            }
+            order.addItem(product.getId(), item.quantity(), product.getUnitPrice());
         }
         return OrderResponse.from(orderRepository.save(order));
     }

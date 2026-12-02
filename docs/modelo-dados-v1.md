@@ -56,14 +56,14 @@ A primeira entrada de estoque também será uma movimentação. Assim, o histór
 
 - Identificador UUID, cliente, estado, datas de criação e atualização.
 - Estados iniciais: pendente, confirmado e cancelado.
-- Criar o pedido não reserva estoque; a disponibilidade é conferida na confirmação.
+- Criar o pedido valida que cada quantidade não exceda o saldo atual, mas não reserva estoque; a disponibilidade é conferida novamente na confirmação.
 - O total é calculado no servidor a partir dos itens, nunca aceito do cliente.
 - Confirmar um pedido baixa todo o estoque em uma única transação.
 - Cancelar um pedido confirmado devolve as quantidades ao saldo e registra movimentações de devolução.
 - Cancelar um pedido pendente não altera o estoque.
 - Uma operação repetida ou uma transição de estado inválida não pode duplicar baixas ou devoluções.
 
-Os produtos de um pedido são bloqueados em ordem consistente durante confirmação ou devolução. O próprio pedido também é bloqueado durante a transição, impedindo confirmações ou cancelamentos concorrentes duplicados. A confirmação exige que todos os itens tenham saldo; nenhum item é baixado parcialmente.
+Os produtos de um pedido são bloqueados em ordem consistente durante criação, confirmação ou devolução para evitar disputa com movimentações de estoque. O próprio pedido também é bloqueado durante a transição, impedindo confirmações ou cancelamentos concorrentes duplicados. A confirmação exige que todos os itens tenham saldo; nenhum item é baixado parcialmente.
 
 As movimentações de venda e devolução guardam o identificador do pedido que as originou. O preço e a quantidade de cada item ficam registrados no pedido, preservando o histórico mesmo que o cadastro do produto seja atualizado depois.
 

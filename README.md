@@ -46,7 +46,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | POST | /api/v1/inventory/products/{productId}/entries | Registra uma entrada manual e, opcionalmente, o fornecedor. |
 | POST | /api/v1/inventory/products/{productId}/exits | Registra uma saída manual se houver saldo suficiente. |
 | GET | /api/v1/inventory/low-stock | Lista produtos ativos cujo saldo está no limite mínimo ou abaixo dele. |
-| POST | /api/v1/orders | Cria um pedido pendente com itens e preços atuais. |
+| POST | /api/v1/orders | Cria um pedido pendente se cada quantidade couber no saldo disponível; itens recebem os preços atuais. |
 | GET | /api/v1/orders | Lista pedidos com paginação. |
 | GET | /api/v1/orders/summary?from=AAAA-MM-DD&to=AAAA-MM-DD | Resume quantidade por estado e valor confirmado no período (datas inclusivas em horário de São Paulo). |
 | GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
@@ -110,7 +110,7 @@ Exemplo para criar um pedido pendente; o total é calculado pela API usando os p
       ]
     }
 
-Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST /api/v1/orders/UUID-DO-PEDIDO/cancel` para cancelar. Pedidos pendentes não reservam estoque; a confirmação valida e baixa todos os itens de uma só vez.
+Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST /api/v1/orders/UUID-DO-PEDIDO/cancel` para cancelar. A criação recusa quantidades acima do saldo atual. Pedidos pendentes não reservam estoque; por isso, a confirmação valida novamente e baixa todos os itens de uma só vez.
 
 Exemplo de resumo de pedidos de um período (datas no fuso de São Paulo, incluindo os dois dias):
 
@@ -120,7 +120,7 @@ O resultado informa o total de pedidos e a quantidade pendente, confirmada e can
 
 ## Interface visual
 
-Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa e define seu estoque mínimo (inteiro maior ou igual a zero, padrão zero). O painel mostra o resumo de produtos, estoque e pedidos, destaca o saldo comparado ao mínimo e lista produtos ativos no limite ou abaixo dele. O bloco **Resumo de pedidos por período** permite escolher as datas e consulta total, status e valor confirmado. Também é possível registrar entradas e saídas, consultar o histórico, criar pedidos com vários produtos, confirmar pedidos pendentes e cancelar pedidos pendentes ou confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa e define seu estoque mínimo (inteiro maior ou igual a zero, padrão zero). O painel mostra o resumo de produtos, estoque e pedidos, destaca o saldo comparado ao mínimo e lista produtos ativos no limite ou abaixo dele. O bloco **Resumo de pedidos por período** permite escolher as datas e consulta total, status e valor confirmado. Também é possível registrar entradas e saídas, consultar o histórico, criar pedidos com vários produtos, confirmar pedidos pendentes e cancelar pedidos pendentes ou confirmados. No formulário do pedido, produtos sem estoque não são oferecidos, o saldo disponível aparece junto ao produto e a quantidade máxima pode ser pedida. A API também valida esse limite no servidor. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
 
 ## Objetivos
 
@@ -144,6 +144,7 @@ Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **
 ## Regras de negócio centrais
 
 - O total de um pedido é calculado no servidor a partir dos itens e preços válidos.
+- A criação recusa itens acima do saldo disponível; um pedido pendente não reserva unidades, e o saldo é conferido novamente ao confirmar.
 - Um pedido não pode ser confirmado se não houver estoque suficiente.
 - A confirmação do pedido e a baixa de estoque devem ocorrer na mesma transação.
 - Uma falha durante uma operação transacional não pode deixar pedido e estoque em estados inconsistentes.

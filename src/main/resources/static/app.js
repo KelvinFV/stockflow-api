@@ -225,13 +225,22 @@ function registrationPayload(type, formData) {
 function addOrderItemRow() {
   const row = document.createElement("div");
   row.className = "order-item-row";
-  const options = state.products.filter((product) => product.active).map((product) =>
-    `<option value="${product.id}">${escapeHtml(product.name)} · ${escapeHtml(product.sku)} · ${currency(product.unitPrice)}</option>`).join("");
-  row.innerHTML = `<label class="form-field">Produto<select class="order-product" required><option value="">Selecione um produto</option>${options}</select></label>
+  const availableProducts = state.products.filter((product) => product.active && product.quantity > 0);
+  const options = availableProducts.map((product) =>
+    `<option value="${product.id}">${escapeHtml(product.name)} · ${escapeHtml(product.sku)} · Disponível: ${product.quantity} un. · ${currency(product.unitPrice)}</option>`).join("");
+  const emptyOption = availableProducts.length ? "Selecione um produto" : "Nenhum produto com estoque disponível";
+  row.innerHTML = `<label class="form-field">Produto<select class="order-product" required><option value="">${emptyOption}</option>${options}</select></label>
     <label class="form-field">Unidades<input class="order-quantity" type="number" min="1" step="1" value="1" required></label>
     <button type="button" class="remove-item" aria-label="Remover produto">×</button>`;
-  row.querySelector(".order-product").addEventListener("change", () => { updateOrderProductOptions(); updateOrderTotal(); });
-  row.querySelector(".order-quantity").addEventListener("input", updateOrderTotal);
+  row.querySelector(".order-product").addEventListener("change", () => {
+    updateOrderProductOptions();
+    updateOrderQuantityLimit(row);
+    updateOrderTotal();
+  });
+  row.querySelector(".order-quantity").addEventListener("input", () => {
+    updateOrderQuantityLimit(row);
+    updateOrderTotal();
+  });
   row.querySelector(".remove-item").addEventListener("click", () => {
     if (byId("order-items-list").children.length > 1) row.remove();
     updateOrderProductOptions();
@@ -240,6 +249,21 @@ function addOrderItemRow() {
   byId("order-items-list").append(row);
   updateOrderProductOptions();
   updateOrderTotal();
+}
+
+function updateOrderQuantityLimit(row) {
+  const productId = row.querySelector(".order-product").value;
+  const product = state.products.find((item) => item.id === productId);
+  const quantity = row.querySelector(".order-quantity");
+  if (!product) {
+    quantity.removeAttribute("max");
+    quantity.setCustomValidity("");
+    return;
+  }
+  quantity.max = String(product.quantity);
+  quantity.setCustomValidity(Number(quantity.value) > product.quantity
+    ? `Há somente ${product.quantity} unidade(s) disponível(is).`
+    : "");
 }
 
 function updateOrderProductOptions() {
