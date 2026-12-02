@@ -1,8 +1,15 @@
-const state = { products: [], suppliers: [], customers: [], categories: [], orders: [], lowStock: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false };
+const state = { products: [], suppliers: [], customers: [], categories: [], orders: [], lowStock: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false, accessToken: null, role: null };
 const byId = (id) => document.getElementById(id);
 
 async function api(path, options = {}) {
-  const response = await fetch(path, options);
+  const headers = new Headers(options.headers || {});
+  if (state.accessToken) headers.set("Authorization", `Bearer ${state.accessToken}`);
+  const response = await fetch(path, { ...options, headers });
+  if (response.status === 401 && state.accessToken) {
+    state.accessToken = null;
+    state.role = null;
+    showLogin("Sua sessão expirou. Entre novamente.");
+  }
   if (response.status === 204) return null;
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -31,6 +38,7 @@ function showError(message) {
 function hideError() { byId("error-banner").hidden = true; }
 
 async function loadData() {
+  if (!state.accessToken) return;
   if (state.loading) return;
   state.loading = true;
   hideError();
@@ -59,6 +67,7 @@ async function loadData() {
     renderOrders(orderPage.totalElements);
     populateMovementForm();
     populateOrderCustomer();
+    byId("registration-card").hidden = state.role !== "ADMIN";
     loadOrderSummary();
   } catch (error) {
     setConnection(false);
@@ -369,6 +378,14 @@ function toast(message) {
   window.setTimeout(() => element.classList.remove("show"), 2800);
 }
 
+function showLogin(message = "") {
+  byId("login-gate").hidden = false;
+  byId("login-error").textContent = message;
+  byId("login-error").hidden = !message;
+  byId("user-role").textContent = "";
+  byId("registration-card").hidden = true;
+}
+
 function localDateInput(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -406,6 +423,37 @@ const today = new Date();
 byId("summary-from").value = localDateInput(new Date(today.getFullYear(), today.getMonth(), 1));
 byId("summary-to").value = localDateInput(today);
 byId("order-summary-form").addEventListener("submit", loadOrderSummary);
+byId("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = byId("login-submit");
+  button.disabled = true;
+  byId("login-error").hidden = true;
+  try {
+    const formData = new FormData(event.currentTarget);
+    const session = await api("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: formData.get("email"), password: formData.get("password") })
+    });
+    state.accessToken = session.accessToken;
+    state.role = session.role;
+    byId("login-gate").hidden = true;
+    byId("user-role").textContent = state.role === "ADMIN" ? "Administrador" : "Operador";
+    await loadData();
+  } catch (error) {
+    byId("login-error").textContent = error.message;
+    byId("login-error").hidden = false;
+  } finally {
+    button.disabled = false;
+    event.currentTarget.elements.password.value = "";
+  }
+});
+byId("logout-button").addEventListener("click", () => {
+  state.accessToken = null;
+  state.role = null;
+  showLogin();
+  byId("login-form").reset();
+});
 byId("open-movement").addEventListener("click", () => openMovement());
 byId("open-order").addEventListener("click", openOrderModal);
 byId("refresh-button").addEventListener("click", loadData);
@@ -522,4 +570,4 @@ byId("movement-form").addEventListener("submit", async (event) => {
   }
 });
 
-loadData();
+showLogin();

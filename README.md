@@ -52,11 +52,17 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
 | POST | /api/v1/orders/{id}/confirm | Confirma o pedido e baixa o estoque em uma transação. |
 | POST | /api/v1/orders/{id}/cancel | Cancela o pedido; se já confirmado, devolve o estoque na mesma transação. |
+| POST | /api/v1/auth/login | Valida e-mail e senha e retorna um token JWT Bearer. |
+| POST | /api/v1/users | Cria uma conta ADMIN ou OPERATOR; somente ADMIN pode chamar. |
 | GET | /actuator/health | Informa a saúde da aplicação e do banco. |
+
+Todos os endpoints da API, exceto login e health check, exigem `Authorization: Bearer <token>`. ADMIN pode manter cadastros e criar contas. ADMIN e OPERATOR podem consultar dados, movimentar estoque e criar, confirmar ou cancelar pedidos. O token dura 15 minutos por padrão.
+
+O login recebe `email` e `password` em `POST /api/v1/auth/login` e retorna `accessToken`, `tokenType`, `expiresInSeconds` e `role`. Envie o token nas chamadas protegidas no cabeçalho `Authorization: Bearer <accessToken>`. A interface guarda o token somente em memória durante a sessão da página; ao recarregar, é necessário entrar novamente.
 
 ## Documentação interativa da API
 
-Com a aplicação em execução, acesse `http://localhost:8080/swagger-ui/api-docs.html` para explorar os endpoints, ver os formatos de entrada e resposta e usar **Try it out**. A especificação OpenAPI em JSON fica em `http://localhost:8080/v3/api-docs` e em YAML em `http://localhost:8080/v3/api-docs.yaml`. As chamadas feitas pelo Swagger alteram o banco local quando usam operações de criação, atualização ou movimentação.
+Com a aplicação em execução, acesse `http://localhost:8080/swagger-ui/api-docs.html` para explorar os endpoints, ver os formatos de entrada e resposta e usar **Try it out**. Primeiro chame `POST /api/v1/auth/login` com as credenciais configuradas e use **Authorize** com o token retornado. A especificação OpenAPI em JSON fica em `http://localhost:8080/v3/api-docs` e em YAML em `http://localhost:8080/v3/api-docs.yaml`. As chamadas feitas pelo Swagger alteram o banco local quando usam operações de criação, atualização ou movimentação.
 
 Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A paginação usa page, size e sort.
 
@@ -161,12 +167,13 @@ A base inicial usa Java 25 (LTS) e Spring Boot 4.2.0. As versões e ajustes post
 
 - Java 25 (LTS)
 - Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA e Bean Validation
+- Spring Security com JWT Bearer, BCrypt e papéis ADMIN/OPERATOR
 - PostgreSQL e Flyway
 - OpenAPI/Swagger para documentação dos endpoints
 - JUnit e ferramentas de teste do ecossistema Spring
 - Docker e Docker Compose para execução local
 
-A autenticação com Spring Security faz parte do plano, mas será implementada após os fluxos essenciais de produtos, estoque e pedidos.
+O segredo de assinatura JWT e as credenciais do primeiro administrador são carregados de variáveis de ambiente ou de `.env`, que não é versionado. Senhas são persistidas somente como hashes BCrypt.
 
 ## Organização proposta
 
@@ -180,7 +187,7 @@ A aplicação será um monólito modular, organizado por funcionalidade. A estru
       partner/      # clientes e fornecedores
       inventory/    # saldos e movimentações de estoque
       order/        # pedidos e transições de estado
-      security/     # autenticação e autorização, etapa futura
+      security/     # autenticação JWT, usuários e autorização por papéis
     src/main/resources/
       db/migration/ # migrações Flyway
       static/       # painel web servido pelo Spring Boot
@@ -197,7 +204,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
 - [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
 - [ ] **6. Consulta e relatórios** — paginação e filtros de catálogo, relatório de estoque baixo e resumo de pedidos por período implementados; filtros por estado na listagem de pedidos permanecem pendentes.
-- [ ] **7. Autenticação e autorização** — proteger os endpoints no servidor e aplicar os papéis ADMIN e OPERATOR; manter segredos fora do código e dos logs.
+- [x] **7. Autenticação e autorização** — login JWT, senhas BCrypt, bootstrap configurável do primeiro ADMIN e papéis ADMIN/OPERATOR; segredos ficam fora do repositório.
 - [ ] **8. Execução reproduzível e documentação** — preparar Docker Compose, exemplos de chamadas, instruções de configuração e execução, decisões arquiteturais e limitações conhecidas.
 - [ ] **9. Revisão para publicação** — executar verificações automatizadas, revisar segurança e documentação e publicar apenas funcionalidades realmente entregues.
 
@@ -218,7 +225,22 @@ Requisitos
 
 - JDK 25 ou mais recente compatível com Java 25.
 - Docker com Compose.
+- Arquivo `.env` local com chave JWT e credenciais do primeiro administrador.
 - Postman é opcional; os exemplos também podem ser enviados com qualquer cliente HTTP.
+
+Configure os valores locais sem gravar segredos no repositório:
+
+    Copy-Item .env.example .env
+
+Gere uma chave Base64 aleatória de 32 bytes no PowerShell:
+
+    $keyBytes = New-Object byte[] 32
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($keyBytes)
+    [Convert]::ToBase64String($keyBytes)
+    $random.Dispose()
+
+Cole o resultado em `JWT_SECRET_BASE64` no `.env`, substitua o e-mail de exemplo e defina uma senha única com pelo menos 12 caracteres em `BOOTSTRAP_ADMIN_PASSWORD`. O `.env` está no `.gitignore`. No primeiro início, a API cria essa conta como ADMIN; essa inicialização não redefine uma conta já existente.
 
 Suba o PostgreSQL local:
 
@@ -234,10 +256,12 @@ Verifique a saúde da aplicação:
 
 As credenciais do Compose e de application.properties são apenas para desenvolvimento local; não as reutilize em ambientes compartilhados ou de produção.
 
+Depois de iniciar a API, entre em `http://localhost:8080/` com a conta ADMIN configurada. Para criar uma conta OPERATOR, use o Swagger autenticado em **Authorize** e envie `POST /api/v1/users` com `email`, `password` e `role` (`OPERATOR` ou `ADMIN`).
+
 ## Documentação do projeto
 
 Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos. A documentação OpenAPI é gerada a partir dos controllers, contratos e anotações do código; o Swagger UI fica disponível em `/swagger-ui/api-docs.html`.
 
 ## Status
 
-**Catálogos, cadastros básicos, painel visual, estoque e pedidos implementados.** A suíte completa passou com 20 testes, incluindo integração PostgreSQL para confirmação, cancelamento, rollback e concorrência. O próximo incremento planejado é consulta e relatórios.
+**Catálogos, cadastros básicos, painel visual, estoque, pedidos, relatórios e autenticação implementados.** A revisão final ainda inclui ampliar verificações automatizadas, executar a suíte completa em ambiente limpo e revisar documentação e segurança.

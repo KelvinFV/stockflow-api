@@ -77,6 +77,14 @@ As movimentações de venda e devolução guardam o identificador do pedido que 
 
 Cliente e fornecedor terão identificadores UUID, nome obrigatório, e-mail e telefone opcionais (validados quando informados), estado ativo/inativo e datas de criação e atualização. Compartilham a tabela `partners`, diferenciados pelo tipo `CUSTOMER` ou `SUPPLIER`, e são expostos em rotas próprias. O cadastro será implementado antes dos pedidos; a entrada manual de estoque poderá registrar um fornecedor quando essa associação estiver disponível.
 
+### Usuário e autenticação
+
+- Conta com UUID, e-mail único sem diferenciar maiúsculas/minúsculas, hash BCrypt da senha, papel `ADMIN` ou `OPERATOR`, estado ativo e data de criação.
+- O primeiro ADMIN é criado de forma idempotente a partir de `BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD`; esses valores não são guardados no código.
+- O login emite um JWT Bearer assinado com HMAC-SHA256, com emissor, instante de expiração e papel. O segredo Base64 vem de `JWT_SECRET_BASE64` e deve ter pelo menos 32 bytes aleatórios após decodificação.
+- A API valida assinatura, emissor e expiração em cada requisição protegida. O token expira em 15 minutos por padrão; não há refresh token nem revogação imediata, então mudanças de papel e desativação de conta passam a valer para tokens emitidos anteriormente quando expirarem.
+- ADMIN administra cadastros e cria contas. ADMIN e OPERATOR consultam dados, registram movimentações e gerenciam o ciclo de pedidos.
+
 ## Relacionamentos
 
 - Categoria 1:N Produto.

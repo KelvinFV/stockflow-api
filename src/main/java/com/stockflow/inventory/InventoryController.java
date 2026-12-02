@@ -2,6 +2,7 @@ package com.stockflow.inventory;
 
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/inventory/products/{productId}")
 @Tag(name = "Estoque", description = "Consulta de saldo e registro de movimentações de estoque.")
+@SecurityRequirement(name = "bearerAuth")
 public class InventoryController {
 
     private final InventoryService inventoryService;
