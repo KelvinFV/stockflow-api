@@ -13,6 +13,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 - Base Spring Boot inicializada com Java 25, Maven Wrapper e health check do Actuator.
 - PostgreSQL local configurado em Docker Compose; as migrações Flyway são a fonte do schema.
 - Catálogo de categorias e produtos implementado com validação, paginação, filtros e desativação lógica.
+- Produtos possuem limite mínimo de estoque configurável; o painel lista produtos ativos no limite ou abaixo dele.
 - Respostas de erro padronizadas para validação, conflitos e recursos ausentes.
 - Testes unitários de produtos e testes de integração das regras de estoque e pedidos passam. Os testes de integração usam o PostgreSQL local.
 
@@ -28,7 +29,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | POST | /api/v1/products | Cria um produto associado a uma categoria ativa. |
 | GET | /api/v1/products | Pesquisa produtos com paginação e filtros opcionais. |
 | GET | /api/v1/products/{id} | Consulta um produto. |
-| PUT | /api/v1/products/{id} | Atualiza SKU, nome, descrição, preço e categoria. |
+| PUT | /api/v1/products/{id} | Atualiza SKU, nome, descrição, preço, limite mínimo de estoque e categoria. |
 | PATCH | /api/v1/products/{id}/deactivate | Desativa um produto sem removê-lo. |
 | POST | /api/v1/customers | Cadastra um cliente. |
 | GET | /api/v1/customers | Lista clientes. |
@@ -44,6 +45,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 | GET | /api/v1/inventory/products/{productId}/movements | Lista o histórico de movimentações do produto. |
 | POST | /api/v1/inventory/products/{productId}/entries | Registra uma entrada manual e, opcionalmente, o fornecedor. |
 | POST | /api/v1/inventory/products/{productId}/exits | Registra uma saída manual se houver saldo suficiente. |
+| GET | /api/v1/inventory/low-stock | Lista produtos ativos cujo saldo está no limite mínimo ou abaixo dele. |
 | POST | /api/v1/orders | Cria um pedido pendente com itens e preços atuais. |
 | GET | /api/v1/orders | Lista pedidos com paginação. |
 | GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
@@ -70,6 +72,7 @@ Exemplo para criar um produto:
       "name": "Chave inglesa",
       "description": "Aço",
       "unitPrice": 29.90,
+      "minimumStock": 5,
       "categoryId": "UUID-DA-CATEGORIA"
     }
 
@@ -110,7 +113,7 @@ Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST
 
 ## Interface visual
 
-Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa. O painel também mostra o resumo de produtos, estoque e pedidos, permite registrar entradas e saídas e consultar o histórico. Na tabela de pedidos, é possível criar pedidos com vários produtos, confirmar pedidos pendentes ou cancelar pedidos pendentes e confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa e define seu estoque mínimo (inteiro maior ou igual a zero, padrão zero). O painel mostra o resumo de produtos, estoque e pedidos, destaca o saldo comparado ao mínimo e lista produtos ativos no limite ou abaixo dele. Também permite registrar entradas e saídas e consultar o histórico. Na tabela de pedidos, é possível criar pedidos com vários produtos, confirmar pedidos pendentes ou cancelar pedidos pendentes e confirmados. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
 
 ## Objetivos
 
@@ -128,7 +131,7 @@ Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **
 - Pedidos: criação com itens e total calculado pela API.
 - Ciclo de pedidos: confirmação e cancelamento com atualização transacional do estoque.
 - Consulta: paginação e filtros por nome, categoria, status e período.
-- Relatórios: produtos abaixo do limite de estoque e resumo de pedidos por período.
+- Relatórios: produtos abaixo do limite de estoque implementado; resumo de pedidos por período permanece planejado.
 - Segurança: autenticação e autorização por papéis ADMIN e OPERATOR, adicionadas depois que o núcleo funcional estiver estável.
 
 ## Regras de negócio centrais
@@ -181,7 +184,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
 - [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
 - [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
-- [ ] **6. Consulta e relatórios** — adicionar paginação, filtros, produtos com estoque baixo e resumo de pedidos por período.
+- [ ] **6. Consulta e relatórios** — paginação, filtros e relatório de estoque baixo implementados; resumo de pedidos por período pendente.
 - [ ] **7. Autenticação e autorização** — proteger os endpoints no servidor e aplicar os papéis ADMIN e OPERATOR; manter segredos fora do código e dos logs.
 - [ ] **8. Execução reproduzível e documentação** — preparar Docker Compose, exemplos de chamadas, instruções de configuração e execução, decisões arquiteturais e limitações conhecidas.
 - [ ] **9. Revisão para publicação** — executar verificações automatizadas, revisar segurança e documentação e publicar apenas funcionalidades realmente entregues.

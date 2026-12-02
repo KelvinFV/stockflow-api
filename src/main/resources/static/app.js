@@ -1,4 +1,4 @@
-const state = { products: [], suppliers: [], customers: [], categories: [], orders: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false };
+const state = { products: [], suppliers: [], customers: [], categories: [], orders: [], lowStock: [], transitioningOrders: new Set(), filter: "", movementKind: "entries", loading: false };
 const byId = (id) => document.getElementById(id);
 
 async function api(path, options = {}) {
@@ -37,17 +37,19 @@ async function loadData() {
   byId("refresh-button").disabled = true;
   byId("table-count").innerHTML = '<span class="spinner"></span> Atualizando dados';
   try {
-    const [page, suppliers, customers, categories, orderPage] = await Promise.all([
+    const [page, suppliers, customers, categories, orderPage, lowStock] = await Promise.all([
       api("/api/v1/products?size=500&sort=name,asc"),
       api("/api/v1/suppliers?sort=name,asc"),
       api("/api/v1/customers?sort=name,asc"),
       api("/api/v1/categories"),
-      api("/api/v1/orders?size=100&sort=createdAt,desc")
+      api("/api/v1/orders?size=100&sort=createdAt,desc"),
+      api("/api/v1/inventory/low-stock")
     ]);
     state.suppliers = suppliers;
     state.customers = customers;
     state.categories = categories;
     state.orders = orderPage.content;
+    state.lowStock = lowStock;
     state.products = await Promise.all(page.content.map(async (product) => {
       const balance = await api(`/api/v1/inventory/products/${product.id}`);
       return { ...product, quantity: balance.quantity };
@@ -73,8 +75,18 @@ function renderDashboard(totalElements = state.products.length) {
   byId("stat-products").textContent = totalElements.toLocaleString("pt-BR");
   byId("stat-active").textContent = `${active.length.toLocaleString("pt-BR")} ativos nesta página`;
   byId("stat-units").textContent = active.reduce((sum, product) => sum + product.quantity, 0).toLocaleString("pt-BR");
-  byId("stat-empty").textContent = active.filter((product) => product.quantity === 0).length.toLocaleString("pt-BR");
+  byId("stat-low-stock").textContent = state.lowStock.length.toLocaleString("pt-BR");
   byId("stat-pending-orders").textContent = state.orders.filter((order) => order.status === "PENDING").length.toLocaleString("pt-BR");
+
+  byId("low-stock-count").textContent = `${state.lowStock.length.toLocaleString("pt-BR")} produto(s)`;
+  byId("low-stock-body").innerHTML = state.lowStock.length ? state.lowStock.map((product) => `
+    <tr>
+      <td>${escapeHtml(product.sku)}</td>
+      <td><strong>${escapeHtml(product.name)}</strong></td>
+      <td><span class="category-pill">${escapeHtml(product.categoryName)}</span></td>
+      <td><span class="stock-count low">${product.quantity.toLocaleString("pt-BR")} un.</span></td>
+      <td>${product.minimumStock.toLocaleString("pt-BR")} un.</td>
+    </tr>`).join("") : '<tr><td colspan="5" class="empty-state">Nenhum produto no limite mínimo ou abaixo dele.</td></tr>';
 
   const query = state.filter.trim().toLocaleLowerCase("pt-BR");
   const visible = state.products.filter((product) => !query || `${product.name} ${product.sku} ${product.categoryName}`.toLocaleLowerCase("pt-BR").includes(query));
@@ -83,7 +95,7 @@ function renderDashboard(totalElements = state.products.length) {
       <td><div class="product-cell"><span class="product-avatar">${escapeHtml(product.name.slice(0, 1).toUpperCase())}</span><div><div class="product-name">${escapeHtml(product.name)}</div><div class="product-sku">${escapeHtml(product.sku)}</div></div></div></td>
       <td><span class="category-pill">${escapeHtml(product.categoryName)}</span></td>
       <td class="price">${currency(product.unitPrice)}</td>
-      <td><span class="stock-count ${product.quantity === 0 ? "zero" : ""}">${product.quantity.toLocaleString("pt-BR")} un.</span></td>
+      <td><span class="stock-count ${product.quantity <= product.minimumStock ? "low" : ""}">${product.quantity.toLocaleString("pt-BR")} un.</span><div class="product-sku">Mínimo: ${product.minimumStock.toLocaleString("pt-BR")} un.</div></td>
       <td><span class="status-pill ${product.active ? "active" : "inactive"}">${product.active ? "Ativo" : "Inativo"}</span></td>
       <td><button class="row-action" data-stock-id="${product.id}" aria-label="Registrar movimentação para ${escapeHtml(product.name)}" title="Registrar movimentação">↕</button></td>
     </tr>`).join("") : '<tr><td colspan="6" class="empty-state">Nenhum produto corresponde à busca.</td></tr>';
@@ -178,6 +190,7 @@ function openRegistration(type) {
       <label class="form-field">Nome do produto<input name="name" type="text" maxlength="120" placeholder="Ex.: Chave inglesa" required></label>
       <label class="form-field">Descrição <span class="optional-label">(opcional)</span><textarea name="description" maxlength="1000" placeholder="Detalhes do produto"></textarea></label>
       <label class="form-field">Preço unitário<input name="unitPrice" type="number" min="0.01" step="0.01" placeholder="0,00" required></label>
+      <label class="form-field">Estoque mínimo<input name="minimumStock" type="number" min="0" step="1" value="0" required></label>
       <label class="form-field">Categoria<select name="categoryId" required><option value="">Selecione uma categoria</option>${categoryOptions}</select></label>${categoryHint}`;
   }
   byId("registration-modal").hidden = false;
@@ -200,6 +213,7 @@ function registrationPayload(type, formData) {
     sku: String(formData.get("sku")).trim(),
     name: String(formData.get("name")).trim(),
     unitPrice: Number(formData.get("unitPrice")),
+    minimumStock: Number(formData.get("minimumStock")),
     categoryId: formData.get("categoryId")
   };
   const description = String(formData.get("description") || "").trim();

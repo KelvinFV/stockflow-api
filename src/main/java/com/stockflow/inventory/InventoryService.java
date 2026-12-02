@@ -44,6 +44,11 @@ public class InventoryService {
                 .map(StockMovementResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<LowStockProductResponse> findLowStockProducts() {
+        return balanceRepository.findLowStockProducts();
+    }
+
     @Transactional
     public InventoryBalanceResponse registerEntry(UUID productId, StockChangeRequest request) {
         lockActiveProduct(productId);

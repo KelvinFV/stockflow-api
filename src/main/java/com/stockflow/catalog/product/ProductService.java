@@ -40,7 +40,8 @@ public class ProductService {
                 normalizeName(request.name()),
                 normalizeDescription(request.description()),
                 request.unitPrice(),
-                category);
+                category,
+                normalizeMinimumStock(request.minimumStock()));
         return ProductResponse.from(productRepository.save(product));
     }
 
@@ -91,7 +92,8 @@ public class ProductService {
                 normalizeName(request.name()),
                 normalizeDescription(request.description()),
                 request.unitPrice(),
-                category);
+                category,
+                normalizeMinimumStock(request.minimumStock()));
         return ProductResponse.from(product);
     }
 
@@ -139,6 +141,10 @@ public class ProductService {
             return null;
         }
         return description.trim();
+    }
+
+    private int normalizeMinimumStock(Integer minimumStock) {
+        return minimumStock == null ? 0 : minimumStock;
     }
 
     private String escapeLike(String value) {

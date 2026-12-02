@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/orders.css">
-  <script src="/app.js?v=registrations-1" defer></script>
+  <script src="/app.js?v=minimum-stock-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -64,15 +64,28 @@
           <div class="stat-foot">Soma dos saldos atuais</div>
         </article>
         <article class="stat-card">
-          <div class="stat-top"><span class="stat-label">Itens sem saldo</span><span class="stat-icon amber">◷</span></div>
-          <div class="stat-value" id="stat-empty">—</div>
-          <div class="stat-foot">Produtos com quantidade igual a zero</div>
+          <div class="stat-top"><span class="stat-label">Estoque baixo</span><span class="stat-icon amber">◷</span></div>
+          <div class="stat-value" id="stat-low-stock">—</div>
+          <div class="stat-foot">No limite mínimo ou abaixo</div>
         </article>
         <article class="stat-card">
           <div class="stat-top"><span class="stat-label">Pedidos pendentes</span><span class="stat-icon violet">▧</span></div>
           <div class="stat-value" id="stat-pending-orders">—</div>
           <div class="stat-foot">Nos últimos 100 pedidos carregados</div>
         </article>
+      </section>
+
+      <section class="content-card low-stock-card" aria-labelledby="low-stock-heading">
+        <div class="card-heading">
+          <div><h2 id="low-stock-heading">Produtos para reposição</h2><p>Produtos ativos com saldo igual ou abaixo do mínimo definido.</p></div>
+          <span class="low-stock-count" id="low-stock-count">Carregando</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>SKU</th><th>PRODUTO</th><th>CATEGORIA</th><th>SALDO ATUAL</th><th>ESTOQUE MÍNIMO</th></tr></thead>
+            <tbody id="low-stock-body"><tr><td colspan="5" class="empty-state">Carregando relatório…</td></tr></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="content-card registration-card" aria-labelledby="registration-heading">
@@ -111,7 +124,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>PRODUTO</th><th>CATEGORIA</th><th>PREÇO</th><th>ESTOQUE</th><th>STATUS</th><th></th></tr></thead>
+            <thead><tr><th>PRODUTO</th><th>CATEGORIA</th><th>PREÇO</th><th>ESTOQUE / MÍNIMO</th><th>STATUS</th><th></th></tr></thead>
             <tbody id="products-body"><tr><td colspan="6" class="empty-state"><span class="spinner"></span> Carregando produtos…</td></tr></tbody>
           </table>
         </div>

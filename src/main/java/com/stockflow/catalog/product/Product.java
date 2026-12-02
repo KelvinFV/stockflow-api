@@ -36,6 +36,9 @@ public class Product {
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
+    @Column(name = "minimum_stock", nullable = false)
+    private int minimumStock;
+
     @Column(nullable = false)
     private boolean active;
 
@@ -58,11 +61,22 @@ public class Product {
             String description,
             BigDecimal unitPrice,
             Category category) {
+        this(sku, name, description, unitPrice, category, 0);
+    }
+
+    public Product(
+            String sku,
+            String name,
+            String description,
+            BigDecimal unitPrice,
+            Category category,
+            int minimumStock) {
         this.sku = sku;
         this.name = name;
         this.description = description;
         this.unitPrice = unitPrice;
         this.category = category;
+        this.minimumStock = minimumStock;
         this.active = true;
     }
 
@@ -72,11 +86,22 @@ public class Product {
             String description,
             BigDecimal unitPrice,
             Category category) {
+        update(sku, name, description, unitPrice, category, minimumStock);
+    }
+
+    public void update(
+            String sku,
+            String name,
+            String description,
+            BigDecimal unitPrice,
+            Category category,
+            int minimumStock) {
         this.sku = sku;
         this.name = name;
         this.description = description;
         this.unitPrice = unitPrice;
         this.category = category;
+        this.minimumStock = minimumStock;
     }
 
     public void deactivate() {
@@ -113,6 +138,10 @@ public class Product {
 
     public BigDecimal getUnitPrice() {
         return unitPrice;
+    }
+
+    public int getMinimumStock() {
+        return minimumStock;
     }
 
     public boolean isActive() {

@@ -24,6 +24,7 @@ Representa um item que pode ser vendido.
 - Nome obrigatório, descrição opcional.
 - Categoria obrigatória.
 - Preço unitário positivo, com duas casas decimais.
+- Limite mínimo de estoque inteiro e não negativo, padrão zero. Produtos ativos com saldo igual ou inferior ao limite aparecem no relatório de reposição; produto sem saldo persistido é tratado como saldo zero.
 - Estado ativo/inativo.
 - Datas de criação e atualização.
 - Não armazena quantidade em estoque: essa informação pertence ao módulo de inventário.
