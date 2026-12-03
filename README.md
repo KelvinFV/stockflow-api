@@ -206,7 +206,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **6. Consulta e relatórios** — paginação e filtros de catálogo e pedidos, relatório de estoque baixo e resumo de pedidos por período implementados.
 - [x] **7. Autenticação e autorização** — login JWT, senhas BCrypt, bootstrap configurável do primeiro ADMIN e papéis ADMIN/OPERATOR; segredos ficam fora do repositório.
 - [x] **8. Execução reproduzível e documentação** — Docker Compose, configuração local, instruções para iniciar/parar, testes, Swagger e limitações documentados.
-- [ ] **9. Revisão para publicação** — executar verificações automatizadas, revisar segurança e documentação e publicar apenas funcionalidades realmente entregues.
+- [x] **9. Revisão para publicação** — suíte completa executada (22 testes aprovados), configuração do `.env` conferida e documentação e controles de segurança revisados.
 
 ## Critérios de conclusão
 
@@ -284,4 +284,4 @@ As principais decisões técnicas e seus efeitos estão registradas em [docs/dec
 
 ## Status
 
-**Catálogos, cadastros básicos, painel visual, estoque, pedidos, relatórios e autenticação implementados.** A etapa de execução local e documentação está concluída. A revisão final permanece pendente: a compilação foi concluída, mas a suíte não pôde ser confirmada neste ambiente sem acesso ao Docker Engine/PostgreSQL e com o JDK 26 instalado no lugar do JDK 25 documentado.
+**Projeto concluído para apresentação local.** A suíte completa passou com 22 testes, sem falhas ou erros, usando PostgreSQL 17 e compilação compatível com Java 25 (`--release 25`). A documentação de execução, as decisões técnicas e as limitações do ambiente local estão registradas neste README e em `docs/`.
