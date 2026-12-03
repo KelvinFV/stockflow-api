@@ -15,7 +15,7 @@ O projeto está sendo construído em incrementos. Funcionalidades previstas ser�
 - Catálogo de categorias e produtos implementado com validação, paginação, filtros e desativação lógica.
 - Produtos possuem limite mínimo de estoque configurável; o painel lista produtos ativos no limite ou abaixo dele.
 - Respostas de erro padronizadas para validação, conflitos e recursos ausentes.
-- Testes unitários de produtos e testes de integração das regras de estoque e pedidos passam. Os testes de integração usam o PostgreSQL local.
+- Há testes unitários para produtos e testes de integração das regras de estoque e pedidos. Os testes de integração exigem o PostgreSQL local.
 
 ## Endpoints implementados
 
@@ -149,7 +149,7 @@ Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **
 - Ciclo de pedidos: confirmação e cancelamento com atualização transacional do estoque.
 - Consulta: paginação e filtros por nome, categoria, status e período.
 - Relatórios: produtos no limite/abaixo do estoque mínimo e resumo de pedidos por período implementados.
-- Segurança: autenticação e autorização por papéis ADMIN e OPERATOR, adicionadas depois que o núcleo funcional estiver estável.
+- Segurança: autenticação JWT e autorização por papéis ADMIN e OPERATOR implementadas.
 
 ## Regras de negócio centrais
 
@@ -205,7 +205,7 @@ Dentro de cada módulo, a separação entre domínio, casos de uso, persistênci
 - [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
 - [x] **6. Consulta e relatórios** — paginação e filtros de catálogo e pedidos, relatório de estoque baixo e resumo de pedidos por período implementados.
 - [x] **7. Autenticação e autorização** — login JWT, senhas BCrypt, bootstrap configurável do primeiro ADMIN e papéis ADMIN/OPERATOR; segredos ficam fora do repositório.
-- [ ] **8. Execução reproduzível e documentação** — preparar Docker Compose, exemplos de chamadas, instruções de configuração e execução, decisões arquiteturais e limitações conhecidas.
+- [x] **8. Execução reproduzível e documentação** — Docker Compose, configuração local, instruções para iniciar/parar, testes, Swagger e limitações documentados.
 - [ ] **9. Revisão para publicação** — executar verificações automatizadas, revisar segurança e documentação e publicar apenas funcionalidades realmente entregues.
 
 ## Critérios de conclusão
@@ -223,7 +223,7 @@ O projeto estará pronto para apresentação quando:
 
 Requisitos
 
-- JDK 25 ou mais recente compatível com Java 25.
+- JDK 25 (LTS), usado para compilar o projeto com a versão definida no pom.xml.
 - Docker com Compose.
 - Arquivo `.env` local com chave JWT e credenciais do primeiro administrador.
 - Postman é opcional; os exemplos também podem ser enviados com qualquer cliente HTTP.
@@ -246,6 +246,10 @@ Suba o PostgreSQL local:
 
     docker compose up -d db
 
+Confira se o container está saudável:
+
+    docker compose ps
+
 Inicie a API pelo Maven Wrapper no terminal do PowerShell:
 
     cmd.exe /d /c mvnw.cmd spring-boot:run
@@ -254,14 +258,30 @@ Verifique a saúde da aplicação:
 
     Invoke-RestMethod http://localhost:8080/actuator/health
 
+O resultado esperado contém `"status": "UP"`. Para executar os testes automatizados, mantenha o PostgreSQL iniciado e rode em outro terminal:
+
+    cmd.exe /d /c mvnw.cmd test
+
 As credenciais do Compose e de application.properties são apenas para desenvolvimento local; não as reutilize em ambientes compartilhados ou de produção.
 
 Depois de iniciar a API, entre em `http://localhost:8080/` com a conta ADMIN configurada. Para criar uma conta OPERATOR, use o Swagger autenticado em **Authorize** e envie `POST /api/v1/users` com `email`, `password` e `role` (`OPERATOR` ou `ADMIN`).
 
+Para encerrar a aplicação, use `Ctrl+C` no terminal onde o Maven está rodando. Para parar o banco sem apagar os dados locais:
+
+    docker compose down
+
+O Docker Desktop precisa estar aberto para os comandos do Compose. Se aparecer erro de conexão com o Docker Engine, inicie o Docker Desktop e aguarde o estado ficar pronto antes de repetir `docker compose up -d db`.
+
+Para confirmar que o arquivo local não será enviado ao Git:
+
+    git check-ignore -v .env
+
+Esse comando deve apontar a regra `.env` do `.gitignore`. O arquivo `.env.example` contém somente campos vazios para servir de modelo.
+
 ## Documentação do projeto
 
-Decisões arquiteturais relevantes serão registradas em docs/ como ADRs curtos. A documentação OpenAPI é gerada a partir dos controllers, contratos e anotações do código; o Swagger UI fica disponível em `/swagger-ui/api-docs.html`.
+As principais decisões técnicas e seus efeitos estão registradas em [docs/decisoes-tecnicas.md](docs/decisoes-tecnicas.md), e o modelo do domínio em [docs/modelo-dados-v1.md](docs/modelo-dados-v1.md). A documentação OpenAPI é gerada a partir dos controllers, contratos e anotações do código; o Swagger UI fica disponível em `/swagger-ui/api-docs.html`.
 
 ## Status
 
-**Catálogos, cadastros básicos, painel visual, estoque, pedidos, relatórios e autenticação implementados.** A revisão final ainda inclui ampliar verificações automatizadas, executar a suíte completa em ambiente limpo e revisar documentação e segurança.
+**Catálogos, cadastros básicos, painel visual, estoque, pedidos, relatórios e autenticação implementados.** A etapa de execução local e documentação está concluída. A revisão final permanece pendente: a compilação foi concluída, mas a suíte não pôde ser confirmada neste ambiente sem acesso ao Docker Engine/PostgreSQL e com o JDK 26 instalado no lugar do JDK 25 documentado.
