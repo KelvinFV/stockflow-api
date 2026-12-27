@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes (Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Os testes de integração usam um PostgreSQL real, na mesma versão do compose.yaml.
+    # As credenciais são as padrão de desenvolvimento e só existem durante o job.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: stockflow
+          POSTGRES_USER: stockflow
+          POSTGRES_PASSWORD: stockflow_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stockflow -d stockflow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Configurar o Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # "sh" evita depender da permissão de execução do mvnw, que não está marcada no Git.
+      - name: Compilar e testar
+        run: sh ./mvnw -B -ntp verify
+
+      - name: Guardar relatórios se houver falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore

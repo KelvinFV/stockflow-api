@@ -1,287 +1,261 @@
-# StockFlow — API de gestão de estoque e pedidos
-
-> Projeto de portfólio em desenvolvimento incremental. O objetivo é construir, em etapas, uma API backend para pequenos negócios controlarem produtos, estoque e pedidos.
+# StockFlow API
 
-## Sobre o projeto
+[![CI](https://github.com/KelvinFV/stockflow-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KelvinFV/stockflow-api/actions/workflows/ci.yml)
+[![Java 25](https://img.shields.io/badge/Java-25-orange)](pom.xml)
+[![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)](pom.xml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-O StockFlow será uma API REST desenvolvida em Java para centralizar o cadastro de produtos, o registro de movimentações de estoque e o ciclo de vida de pedidos. O projeto servirá para demonstrar conhecimentos de backend, modelagem relacional, regras de negócio, transações, testes e documentação de APIs.
+API REST de estoque e pedidos para pequenos negócios, feita com Java, Spring Boot e PostgreSQL. Inclui autenticação JWT, controle de concorrência no estoque, documentação Swagger e um painel web simples.
 
-O projeto está sendo construído em incrementos. Funcionalidades previstas serão marcadas como concluídas somente depois de implementadas e verificadas.
+**Sumário:** [Problema](#o-problema) · [Capturas de tela](#capturas-de-tela) · [Arquitetura](#arquitetura) · [Regras de negócio](#regras-de-negócio) · [Como rodar](#como-rodar-localmente) · [Testes](#testes) · [Endpoints](#endpoints) · [Limitações](#limitações)
 
-## Estado atual
+## O problema
 
-- Base Spring Boot inicializada com Java 25, Maven Wrapper e health check do Actuator.
-- PostgreSQL local configurado em Docker Compose; as migrações Flyway são a fonte do schema.
-- Catálogo de categorias e produtos implementado com validação, paginação, filtros e desativação lógica.
-- Produtos possuem limite mínimo de estoque configurável; o painel lista produtos ativos no limite ou abaixo dele.
-- Respostas de erro padronizadas para validação, conflitos e recursos ausentes.
-- Há testes unitários para produtos e testes de integração das regras de estoque e pedidos. Os testes de integração exigem o PostgreSQL local.
+Quando um pequeno negócio controla estoque e pedidos em planilhas, é fácil vender o que não existe, perder o histórico de entradas e saídas ou devolver a quantidade errada ao cancelar uma venda.
 
-## Endpoints implementados
+O StockFlow trata esses casos no servidor:
 
-| Método | Rota | Resultado |
-| --- | --- | --- |
-| POST | /api/v1/categories | Cria uma categoria. |
-| GET | /api/v1/categories | Lista categorias. |
-| GET | /api/v1/categories/{id} | Consulta uma categoria. |
-| PUT | /api/v1/categories/{id} | Renomeia uma categoria. |
-| PATCH | /api/v1/categories/{id}/deactivate | Desativa uma categoria sem removê-la. |
-| POST | /api/v1/products | Cria um produto associado a uma categoria ativa. |
-| GET | /api/v1/products | Pesquisa produtos com paginação e filtros opcionais. |
-| GET | /api/v1/products/{id} | Consulta um produto. |
-| PUT | /api/v1/products/{id} | Atualiza SKU, nome, descrição, preço, limite mínimo de estoque e categoria. |
-| PATCH | /api/v1/products/{id}/deactivate | Desativa um produto sem removê-lo. |
-| POST | /api/v1/customers | Cadastra um cliente. |
-| GET | /api/v1/customers | Lista clientes. |
-| GET | /api/v1/customers/{id} | Consulta um cliente. |
-| PUT | /api/v1/customers/{id} | Atualiza os dados de um cliente. |
-| PATCH | /api/v1/customers/{id}/deactivate | Desativa um cliente sem removê-lo. |
-| POST | /api/v1/suppliers | Cadastra um fornecedor. |
-| GET | /api/v1/suppliers | Lista fornecedores. |
-| GET | /api/v1/suppliers/{id} | Consulta um fornecedor. |
-| PUT | /api/v1/suppliers/{id} | Atualiza os dados de um fornecedor. |
-| PATCH | /api/v1/suppliers/{id}/deactivate | Desativa um fornecedor sem removê-lo. |
-| GET | /api/v1/inventory/products/{productId} | Consulta o saldo atual; produto sem movimentação começa com saldo zero. |
-| GET | /api/v1/inventory/products/{productId}/movements | Lista o histórico de movimentações do produto. |
-| POST | /api/v1/inventory/products/{productId}/entries | Registra uma entrada manual e, opcionalmente, o fornecedor. |
-| POST | /api/v1/inventory/products/{productId}/exits | Registra uma saída manual se houver saldo suficiente. |
-| GET | /api/v1/inventory/low-stock | Lista produtos ativos cujo saldo está no limite mínimo ou abaixo dele. |
-| POST | /api/v1/orders | Cria um pedido pendente se cada quantidade couber no saldo disponível; itens recebem os preços atuais. |
-| GET | /api/v1/orders | Lista pedidos com paginação e filtro opcional por estado (`PENDING`, `CONFIRMED` ou `CANCELLED`). |
-| GET | /api/v1/orders/summary?from=AAAA-MM-DD&to=AAAA-MM-DD | Resume quantidade por estado e valor confirmado no período (datas inclusivas em horário de São Paulo). |
-| GET | /api/v1/orders/{id} | Consulta pedido, itens, preços registrados e total calculado. |
-| POST | /api/v1/orders/{id}/confirm | Confirma o pedido e baixa o estoque em uma transação. |
-| POST | /api/v1/orders/{id}/cancel | Cancela o pedido; se já confirmado, devolve o estoque na mesma transação. |
-| POST | /api/v1/auth/login | Valida e-mail e senha e retorna um token JWT Bearer. |
-| POST | /api/v1/users | Cria uma conta ADMIN ou OPERATOR; somente ADMIN pode chamar. |
-| GET | /actuator/health | Informa a saúde da aplicação e do banco. |
+- dois pedidos simultâneos não conseguem vender a mesma unidade;
+- pedido, saldo e histórico mudam juntos ou não mudam;
+- toda alteração de saldo gera uma movimentação que explica sua origem;
+- cada pessoa acessa apenas o que seu papel permite.
 
-Todos os endpoints da API, exceto login e health check, exigem `Authorization: Bearer <token>`. ADMIN pode manter cadastros e criar contas. ADMIN e OPERATOR podem consultar dados, movimentar estoque e criar, confirmar ou cancelar pedidos. O token dura 15 minutos por padrão.
+## Capturas de tela
 
-O login recebe `email` e `password` em `POST /api/v1/auth/login` e retorna `accessToken`, `tokenType`, `expiresInSeconds` e `role`. Envie o token nas chamadas protegidas no cabeçalho `Authorization: Bearer <accessToken>`. A interface guarda o token somente em memória durante a sessão da página; ao recarregar, é necessário entrar novamente.
+<!--
+  Para cada imagem: salve o arquivo em docs/imagens/ com o nome indicado,
+  apague a linha "Espaço reservado" e remova os marcadores de comentário da linha da imagem.
+  Não mostre tokens, senhas nem dados reais nas capturas.
+-->
 
-## Documentação interativa da API
+### Swagger: endpoints
 
-Com a aplicação em execução, acesse `http://localhost:8080/swagger-ui/api-docs.html` para explorar os endpoints, ver os formatos de entrada e resposta e usar **Try it out**. Primeiro chame `POST /api/v1/auth/login` com as credenciais configuradas e use **Authorize** com o token retornado. A especificação OpenAPI em JSON fica em `http://localhost:8080/v3/api-docs` e em YAML em `http://localhost:8080/v3/api-docs.yaml`. As chamadas feitas pelo Swagger alteram o banco local quando usam operações de criação, atualização ou movimentação.
+> 📷 **Espaço reservado:** `docs/imagens/swagger-endpoints.png` (lista de endpoints no Swagger UI)
 
-Na pesquisa de produtos, os filtros aceitos são name, categoryId e active. A listagem de pedidos aceita `status`; por exemplo, `GET /api/v1/orders?status=PENDING`. A paginação usa page, size e sort.
+<!-- ![Lista de endpoints no Swagger UI](docs/imagens/swagger-endpoints.png) -->
 
-Exemplo para criar uma categoria:
+### Swagger: confirmação de pedido
 
-    POST /api/v1/categories
-    Content-Type: application/json
+> 📷 **Espaço reservado:** `docs/imagens/swagger-confirmar-pedido.png` (resposta de `POST /api/v1/orders/{id}/confirm`)
 
-    {"name":"Ferramentas"}
+<!-- ![Confirmação de pedido no Swagger UI](docs/imagens/swagger-confirmar-pedido.png) -->
 
-Exemplo para criar um produto:
+### Painel: visão geral
 
-    POST /api/v1/products
-    Content-Type: application/json
+> 📷 **Espaço reservado:** `docs/imagens/painel-visao-geral.png` (indicadores e produtos para reposição)
 
-    {
-      "sku": "CHAVE-01",
-      "name": "Chave inglesa",
-      "description": "Aço",
-      "unitPrice": 29.90,
-      "minimumStock": 5,
-      "categoryId": "UUID-DA-CATEGORIA"
-    }
+<!-- ![Visão geral do painel](docs/imagens/painel-visao-geral.png) -->
 
-Exemplo para criar cliente ou fornecedor (e-mail e telefone são opcionais):
+### Painel: pedidos
 
-    POST /api/v1/customers
-    Content-Type: application/json
+> 📷 **Espaço reservado:** `docs/imagens/painel-pedidos.png` (pedidos recentes com seus estados)
 
-    {"name":"Loja Central","email":"contato@example.com","phone":"+55 11 3333-4444"}
+<!-- ![Lista de pedidos no painel](docs/imagens/painel-pedidos.png) -->
 
-Exemplo de entrada de estoque; `supplierId` é opcional:
+## Arquitetura
 
-    POST /api/v1/inventory/products/UUID-DO-PRODUTO/entries
-    Content-Type: application/json
+A aplicação é um **monólito modular**: um único processo Spring Boot, com o código separado por área de negócio. Assim, a confirmação de um pedido altera pedido e estoque na mesma transação de banco, sem coordenação entre serviços.
 
-    {"quantity":10,"supplierId":"UUID-DO-FORNECEDOR"}
+```mermaid
+flowchart LR
+    Cliente["Painel web / Swagger / cliente HTTP"] --> Security["Spring Security<br/>valida JWT e papel"]
+    Security --> Controllers["Controllers<br/>HTTP e validação"]
+    Controllers --> Services["Services<br/>regras e transações"]
+    Services --> Repositories["Repositories<br/>Spring Data JPA"]
+    Repositories --> DB[("PostgreSQL")]
+    Flyway["Flyway<br/>migrações"] --> DB
+```
 
-Exemplo de saída manual:
+| Pacote | Responsabilidade |
+| --- | --- |
+| `catalog` | Categorias e produtos |
+| `partner` | Clientes e fornecedores |
+| `inventory` | Saldos, movimentações e relatório de estoque baixo |
+| `order` | Pedidos, transições de estado e resumo por período |
+| `security` | Login, JWT, usuários e papéis |
+| `shared` | Erros padronizados, paginação e configuração OpenAPI |
 
-    POST /api/v1/inventory/products/UUID-DO-PRODUTO/exits
-    Content-Type: application/json
+**Tecnologias:** Java 25, Spring Boot 4.2 (Web MVC, Data JPA, Validation, Security, Actuator), PostgreSQL 17, Flyway, springdoc-openapi, JUnit, Mockito, Docker Compose e GitHub Actions.
 
-    {"quantity":2}
+O schema é criado somente pelas migrações Flyway; o Hibernate apenas o valida. Os motivos das principais escolhas estão em [decisões técnicas](docs/decisoes-tecnicas.md), e as entidades, no [modelo de dados](docs/modelo-dados-v1.md).
 
-Exemplo para criar um pedido pendente; o total é calculado pela API usando os preços vigentes:
+## Regras de negócio
 
-    POST /api/v1/orders
-    Content-Type: application/json
+### Autenticação e papéis
 
-    {
-      "customerId": "UUID-DO-CLIENTE",
-      "items": [
-        {"productId": "UUID-DO-PRODUTO", "quantity": 2}
-      ]
-    }
+O login devolve um token JWT assinado com HS256, válido por 15 minutos por padrão. A cada requisição protegida, a API confere assinatura, emissor e validade, e lê o papel no próprio token. As senhas são guardadas como hash BCrypt.
 
-Depois, use `POST /api/v1/orders/UUID-DO-PEDIDO/confirm` para confirmar ou `POST /api/v1/orders/UUID-DO-PEDIDO/cancel` para cancelar. A criação recusa quantidades acima do saldo atual. Pedidos pendentes não reservam estoque; por isso, a confirmação valida novamente e baixa todos os itens de uma só vez.
+| Ação | ADMIN | OPERATOR |
+| --- | :---: | :---: |
+| Consultar dados e relatórios | ✅ | ✅ |
+| Registrar entradas e saídas de estoque | ✅ | ✅ |
+| Criar, confirmar e cancelar pedidos | ✅ | ✅ |
+| Criar, editar e desativar cadastros | ✅ | ❌ |
+| Criar usuários | ✅ | ❌ |
 
-Exemplo de resumo de pedidos de um período (datas no fuso de São Paulo, incluindo os dois dias):
+Sem um token válido, a resposta é `401`. Com um token válido, mas sem permissão, é `403`.
 
-    GET /api/v1/orders/summary?from=2026-12-01&to=2026-12-31
+### Pedidos e estoque
 
-O resultado informa o total de pedidos e a quantidade pendente, confirmada e cancelada. `confirmedRevenue` soma os itens apenas dos pedidos confirmados no intervalo.
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: criar
+    PENDING --> CONFIRMED: confirmar (baixa o estoque)
+    PENDING --> CANCELLED: cancelar (não altera o estoque)
+    CONFIRMED --> CANCELLED: cancelar (devolve o estoque)
+    CANCELLED --> [*]
+```
 
-## Interface visual
+- **Criação:** exige cliente e produtos ativos e saldo suficiente. O preço é copiado para o item, e o total é calculado no servidor. Um pedido pendente **não reserva** estoque.
+- **Confirmação:** confere o saldo de novo. Se faltar estoque para um item, nenhum item é baixado.
+- **Cancelamento:** se o pedido já estava confirmado, devolve as quantidades ao saldo.
+- **Transição inválida:** confirmar ou cancelar duas vezes resulta em `409 Conflict`, sem repetir a baixa ou a devolução.
 
-Com a API em execução, abra `http://localhost:8080/` no navegador. No bloco **Cadastros**, é possível criar clientes, fornecedores, categorias e produtos; o cadastro de produto associa uma categoria ativa e define seu estoque mínimo (inteiro maior ou igual a zero, padrão zero). O painel mostra o resumo de produtos, estoque e pedidos, destaca o saldo comparado ao mínimo e lista produtos ativos no limite ou abaixo dele. O bloco **Resumo de pedidos por período** permite escolher as datas e consulta total, status e valor confirmado. Também é possível registrar entradas e saídas, consultar o histórico, criar pedidos com vários produtos, confirmar pedidos pendentes e cancelar pedidos pendentes ou confirmados. No formulário do pedido, produtos sem estoque não são oferecidos, o saldo disponível aparece junto ao produto e a quantidade máxima pode ser pedida. A API também valida esse limite no servidor. A interface consome a mesma API e o mesmo banco usados pelos exemplos HTTP.
+### Como a consistência é garantida
 
-## Objetivos
+A confirmação acontece em uma única transação (`@Transactional`):
 
-- Construir uma API organizada em módulos de domínio, com responsabilidades claras.
-- Proteger a consistência do estoque e dos pedidos por meio de regras de negócio e transações.
-- Persistir os dados em banco relacional com migrações versionadas.
-- Documentar e testar os principais fluxos da aplicação.
-- Tornar o ambiente local reproduzível para que outras pessoas consigam executar o projeto.
+1. bloqueia o pedido (`PESSIMISTIC_WRITE`) e verifica se está pendente;
+2. bloqueia os produtos, sempre na mesma ordem, para reduzir o risco de deadlock;
+3. confere o saldo de todos os itens;
+4. baixa os saldos, grava as movimentações `SALE` e muda o estado do pedido.
 
-## Escopo planejado
+Se qualquer etapa falhar, tudo é desfeito. As entradas e saídas manuais bloqueiam o mesmo produto e, por isso, não competem com os pedidos. Como última proteção, o banco rejeita saldo negativo com uma restrição `CHECK (quantity >= 0)`.
 
-- Produtos e categorias: cadastro, consulta, atualização e desativação lógica.
-- Clientes e fornecedores: cadastro e validação dos dados.
-- Estoque: entradas e saídas registradas em um histórico de movimentações.
-- Pedidos: criação com itens e total calculado pela API.
-- Ciclo de pedidos: confirmação e cancelamento com atualização transacional do estoque.
-- Consulta: paginação e filtros por nome, categoria, status e período.
-- Relatórios: produtos no limite/abaixo do estoque mínimo e resumo de pedidos por período implementados.
-- Segurança: autenticação JWT e autorização por papéis ADMIN e OPERATOR implementadas.
+O código está em [`CustomerOrderService`](src/main/java/com/stockflow/order/CustomerOrderService.java) e [`InventoryService`](src/main/java/com/stockflow/inventory/InventoryService.java).
 
-## Regras de negócio centrais
+## Como rodar localmente
 
-- O total de um pedido é calculado no servidor a partir dos itens e preços válidos.
-- A criação recusa itens acima do saldo disponível; um pedido pendente não reserva unidades, e o saldo é conferido novamente ao confirmar.
-- Um pedido não pode ser confirmado se não houver estoque suficiente.
-- A confirmação do pedido e a baixa de estoque devem ocorrer na mesma transação.
-- Uma falha durante uma operação transacional não pode deixar pedido e estoque em estados inconsistentes.
-- As movimentações de estoque são mantidas como histórico; não são editadas para apagar o rastro de alterações.
-- Produtos desativados deixam de ser oferecidos para novos pedidos, sem perder o histórico existente.
+**Pré-requisitos:** JDK 25 ou superior e Docker com Compose. O Maven é baixado pelo Maven Wrapper.
 
-## Tecnologias propostas
+### 1. Clone o projeto e crie o `.env`
 
-A base inicial usa Java 25 (LTS) e Spring Boot 4.2.0. As versões e ajustes posteriores serão registrados no pom.xml e nos documentos de decisão.
+```powershell
+git clone https://github.com/KelvinFV/stockflow-api.git
+cd stockflow-api
+Copy-Item .env.example .env
+```
 
-- Java 25 (LTS)
-- Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA e Bean Validation
-- Spring Security com JWT Bearer, BCrypt e papéis ADMIN/OPERATOR
-- PostgreSQL e Flyway
-- OpenAPI/Swagger para documentação dos endpoints
-- JUnit e ferramentas de teste do ecossistema Spring
-- Docker e Docker Compose para execução local
+No Linux ou macOS, use `cp .env.example .env`.
 
-O segredo de assinatura JWT e as credenciais do primeiro administrador são carregados de variáveis de ambiente ou de `.env`, que não é versionado. Senhas são persistidas somente como hashes BCrypt.
+### 2. Preencha o `.env`
 
-## Organização proposta
+| Variável | Valor |
+| --- | --- |
+| `JWT_SECRET_BASE64` | Chave aleatória de pelo menos 32 bytes, em Base64 |
+| `JWT_TTL_SECONDS` | Validade do token em segundos (padrão: `900`) |
+| `BOOTSTRAP_ADMIN_EMAIL` | E-mail do primeiro administrador |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Senha do primeiro administrador; use pelo menos 12 caracteres |
 
-A aplicação será um monólito modular, organizado por funcionalidade. A estrutura final poderá ser ajustada durante a modelagem, mantendo as dependências e responsabilidades explícitas.
+Para gerar a chave no PowerShell:
 
-    src/main/java/com/stockflow/
-      shared/       # erros e respostas comuns
-      catalog/
-        category/   # categorias
-        product/    # produtos
-      partner/      # clientes e fornecedores
-      inventory/    # saldos e movimentações de estoque
-      order/        # pedidos e transições de estado
-      security/     # autenticação JWT, usuários e autorização por papéis
-    src/main/resources/
-      db/migration/ # migrações Flyway
-      static/       # painel web servido pelo Spring Boot
-    src/test/java/  # testes unitários e de integração
-    docs/           # decisões técnicas e documentação complementar
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+```
 
-Dentro de cada módulo, a separação entre domínio, casos de uso, persistência e camada HTTP será aplicada onde ajudar a manter as regras claras, sem criar camadas sem necessidade.
+No Linux ou macOS: `openssl rand -base64 32`.
 
-## Etapas de implementação
+O administrador é criado na primeira inicialização. O `.env` é ignorado pelo Git.
 
-- [x] **1. Planejamento e modelagem** — requisitos, casos de uso e modelo inicial registrados em docs/modelo-dados-v1.md.
-- [x] **2. Fundação da aplicação** — versões compatíveis, projeto Spring Boot, PostgreSQL, Flyway, validação, tratamento uniforme de erros e documentação OpenAPI/Swagger.
-- [x] **3. Cadastros básicos** — categorias, produtos, clientes e fornecedores com validação e persistência; cobertura automatizada será ampliada nas próximas revisões.
-- [x] **4. Controle de estoque** — entradas e saídas manuais, saldo não negativo, histórico, associação opcional ao fornecedor e testes de limites, rollback transacional e concorrência.
-- [x] **5. Pedidos e transações** — criação com preço calculado pela API, confirmação e cancelamento transacionais; testes cobrem estoque insuficiente, transições repetidas, rollback e confirmação concorrente.
-- [x] **6. Consulta e relatórios** — paginação e filtros de catálogo e pedidos, relatório de estoque baixo e resumo de pedidos por período implementados.
-- [x] **7. Autenticação e autorização** — login JWT, senhas BCrypt, bootstrap configurável do primeiro ADMIN e papéis ADMIN/OPERATOR; segredos ficam fora do repositório.
-- [x] **8. Execução reproduzível e documentação** — Docker Compose, configuração local, instruções para iniciar/parar, testes, Swagger e limitações documentados.
-- [x] **9. Revisão para publicação** — suíte completa executada (22 testes aprovados), configuração do `.env` conferida e documentação e controles de segurança revisados.
+### 3. Inicie o banco e a API
 
-## Critérios de conclusão
+```powershell
+docker compose up -d --wait db
+.\mvnw.cmd spring-boot:run
+```
 
-O projeto estará pronto para apresentação quando:
+No Linux ou macOS, troque o segundo comando por `sh ./mvnw spring-boot:run`.
 
-- Os endpoints tiverem contratos, validações e códigos HTTP documentados.
-- As regras críticas tiverem testes, incluindo indisponibilidade de estoque e rollback transacional.
-- API e PostgreSQL puderem ser iniciados localmente seguindo as instruções do README.
-- Testes e build passarem em ambiente limpo.
-- Não houver credenciais, tokens ou dados pessoais reais no repositório ou nos logs.
-- As limitações e funcionalidades ainda pendentes estiverem descritas com honestidade.
+| Recurso | Endereço |
+| --- | --- |
+| Painel web | <http://localhost:8080/> |
+| Swagger UI | <http://localhost:8080/swagger-ui/api-docs.html> |
+| Especificação OpenAPI | <http://localhost:8080/v3/api-docs> |
+| Health check | <http://localhost:8080/actuator/health> |
 
-## Execução local
+### 4. Experimente no Swagger
 
-Requisitos
+1. Execute `POST /api/v1/auth/login` com o e-mail e a senha do `.env`.
+2. Copie o `accessToken`, clique em **Authorize** e cole o valor.
+3. Crie uma categoria, um produto e um cliente.
+4. Registre uma entrada de estoque, crie um pedido e confirme-o.
+5. Consulte o saldo e as movimentações do produto.
 
-- JDK 25 (LTS), usado para compilar o projeto com a versão definida no pom.xml.
-- Docker com Compose.
-- Arquivo `.env` local com chave JWT e credenciais do primeiro administrador.
-- Postman é opcional; os exemplos também podem ser enviados com qualquer cliente HTTP.
+Para encerrar, use `Ctrl+C` na API e `docker compose down` no banco. Os dados ficam preservados no volume do Docker.
 
-Configure os valores locais sem gravar segredos no repositório:
+## Testes
 
-    Copy-Item .env.example .env
+Com o banco iniciado:
 
-Gere uma chave Base64 aleatória de 32 bytes no PowerShell:
+```powershell
+.\mvnw.cmd verify
+```
 
-    $keyBytes = New-Object byte[] 32
-    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
-    $random.GetBytes($keyBytes)
-    [Convert]::ToBase64String($keyBytes)
-    $random.Dispose()
+No Linux ou macOS: `sh ./mvnw verify`.
 
-Cole o resultado em `JWT_SECRET_BASE64` no `.env`, substitua o e-mail de exemplo e defina uma senha única com pelo menos 12 caracteres em `BOOTSTRAP_ADMIN_PASSWORD`. O `.env` está no `.gitignore`. No primeiro início, a API cria essa conta como ADMIN; essa inicialização não redefine uma conta já existente.
+São 22 testes. Os de integração usam PostgreSQL real, em vez de um banco em memória, e cobrem:
 
-Suba o PostgreSQL local:
+- estoque insuficiente sem baixa parcial;
+- rollback quando a gravação da movimentação falha;
+- saídas simultâneas disputando as mesmas unidades;
+- confirmações simultâneas do mesmo pedido;
+- devolução de estoque no cancelamento.
 
-    docker compose up -d db
+O [workflow de CI](.github/workflows/ci.yml) executa a mesma suíte a cada push na `main` e em pull requests.
 
-Confira se o container está saudável:
+## Endpoints
 
-    docker compose ps
+Todas as rotas abaixo começam com `/api/v1`. Exceto o login, todas exigem `Authorization: Bearer <token>`.
 
-Inicie a API pelo Maven Wrapper no terminal do PowerShell:
+| Área | Rotas |
+| --- | --- |
+| Autenticação | `POST /auth/login` |
+| Usuários | `POST /users` |
+| Categorias | `GET` e `POST /categories` · `GET` e `PUT /categories/{id}` · `PATCH /categories/{id}/deactivate` |
+| Produtos | `GET` e `POST /products` · `GET` e `PUT /products/{id}` · `PATCH /products/{id}/deactivate` |
+| Clientes | `GET` e `POST /customers` · `GET` e `PUT /customers/{id}` · `PATCH /customers/{id}/deactivate` |
+| Fornecedores | `GET` e `POST /suppliers` · `GET` e `PUT /suppliers/{id}` · `PATCH /suppliers/{id}/deactivate` |
+| Estoque | `GET /inventory/products/{productId}` · `GET .../movements` · `POST .../entries` · `POST .../exits` · `GET /inventory/low-stock` |
+| Pedidos | `GET` e `POST /orders` · `GET /orders/{id}` · `POST /orders/{id}/confirm` · `POST /orders/{id}/cancel` · `GET /orders/summary?from=AAAA-MM-DD&to=AAAA-MM-DD` |
 
-    cmd.exe /d /c mvnw.cmd spring-boot:run
+As listagens de produtos e pedidos são paginadas (`page`, `size`, `sort`). Produtos aceitam os filtros `name`, `categoryId` e `active`; pedidos aceitam `status`.
 
-Verifique a saúde da aplicação:
+Exemplo de criação de pedido:
 
-    Invoke-RestMethod http://localhost:8080/actuator/health
+```http
+POST /api/v1/orders
+Authorization: Bearer <token>
+Content-Type: application/json
 
-O resultado esperado contém `"status": "UP"`. Para executar os testes automatizados, mantenha o PostgreSQL iniciado e rode em outro terminal:
+{
+  "customerId": "UUID-DO-CLIENTE",
+  "items": [{ "productId": "UUID-DO-PRODUTO", "quantity": 2 }]
+}
+```
 
-    cmd.exe /d /c mvnw.cmd test
+Se a quantidade passar do saldo, a resposta segue o formato de erro usado pela API:
 
-As credenciais do Compose e de application.properties são apenas para desenvolvimento local; não as reutilize em ambientes compartilhados ou de produção.
+```json
+{
+  "timestamp": "2026-12-27T15:03:08Z",
+  "status": 409,
+  "error": "Conflict",
+  "message": "Estoque insuficiente para Chave inglesa. Disponível: 1 unidade(s).",
+  "path": "/api/v1/orders",
+  "details": {}
+}
+```
 
-Depois de iniciar a API, entre em `http://localhost:8080/` com a conta ADMIN configurada. Para criar uma conta OPERATOR, use o Swagger autenticado em **Authorize** e envie `POST /api/v1/users` com `email`, `password` e `role` (`OPERATOR` ou `ADMIN`).
+## Limitações
 
-Para encerrar a aplicação, use `Ctrl+C` no terminal onde o Maven está rodando. Para parar o banco sem apagar os dados locais:
+- Não há refresh token nem revogação imediata: um token emitido vale até expirar.
+- As regras de acesso por papel ainda não têm testes automatizados.
+- As quantidades são inteiras; não há venda por peso ou volume.
+- A configuração incluída é para desenvolvimento local, não para produção.
 
-    docker compose down
+## Licença
 
-O Docker Desktop precisa estar aberto para os comandos do Compose. Se aparecer erro de conexão com o Docker Engine, inicie o Docker Desktop e aguarde o estado ficar pronto antes de repetir `docker compose up -d db`.
-
-Para confirmar que o arquivo local não será enviado ao Git:
-
-    git check-ignore -v .env
-
-Esse comando deve apontar a regra `.env` do `.gitignore`. O arquivo `.env.example` contém somente campos vazios para servir de modelo.
-
-## Documentação do projeto
-
-As principais decisões técnicas e seus efeitos estão registradas em [docs/decisoes-tecnicas.md](docs/decisoes-tecnicas.md), e o modelo do domínio em [docs/modelo-dados-v1.md](docs/modelo-dados-v1.md). A documentação OpenAPI é gerada a partir dos controllers, contratos e anotações do código; o Swagger UI fica disponível em `/swagger-ui/api-docs.html`.
-
-## Status
-
-**Projeto concluído para apresentação local.** A suíte completa passou com 22 testes, sem falhas ou erros, usando PostgreSQL 17 e compilação compatível com Java 25 (`--release 25`). A documentação de execução, as decisões técnicas e as limitações do ambiente local estão registradas neste README e em `docs/`.
+Distribuído sob a [licença MIT](LICENSE).
