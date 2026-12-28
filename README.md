@@ -22,35 +22,23 @@ O StockFlow trata esses casos no servidor:
 
 ## Capturas de tela
 
-<!--
-  Para cada imagem: salve o arquivo em docs/imagens/ com o nome indicado,
-  apague a linha "Espaço reservado" e remova os marcadores de comentário da linha da imagem.
-  Não mostre tokens, senhas nem dados reais nas capturas.
--->
+As telas abaixo usam dados fictícios.
 
 ### Swagger: endpoints
 
-> 📷 **Espaço reservado:** `docs/imagens/swagger-endpoints.png` (lista de endpoints no Swagger UI)
-
-<!-- ![Lista de endpoints no Swagger UI](docs/imagens/swagger-endpoints.png) -->
+![Lista de endpoints no Swagger UI](docs/imagens/swagger-endpoints.png)
 
 ### Swagger: confirmação de pedido
 
-> 📷 **Espaço reservado:** `docs/imagens/swagger-confirmar-pedido.png` (resposta de `POST /api/v1/orders/{id}/confirm`)
-
-<!-- ![Confirmação de pedido no Swagger UI](docs/imagens/swagger-confirmar-pedido.png) -->
+![Confirmação de pedido no Swagger UI](docs/imagens/swagger-confirmar-pedido.png)
 
 ### Painel: visão geral
 
-> 📷 **Espaço reservado:** `docs/imagens/painel-visao-geral.png` (indicadores e produtos para reposição)
-
-<!-- ![Visão geral do painel](docs/imagens/painel-visao-geral.png) -->
+![Visão geral do painel](docs/imagens/painel-visao-geral.png)
 
 ### Painel: pedidos
 
-> 📷 **Espaço reservado:** `docs/imagens/painel-pedidos.png` (pedidos recentes com seus estados)
-
-<!-- ![Lista de pedidos no painel](docs/imagens/painel-pedidos.png) -->
+![Lista de pedidos no painel](docs/imagens/painel-pedidos.png)
 
 ## Arquitetura
 
